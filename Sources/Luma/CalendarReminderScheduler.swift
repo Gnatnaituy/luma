@@ -1,0 +1,133 @@
+import Foundation
+import UserNotifications
+
+/// 真实通知实现：把 `CalendarScheduledReminder` 翻译成系统通知请求。
+final class SystemCalendarReminderScheduler: CalendarReminderScheduling {
+    static let identifierPrefix = "luma.calendar.event."
+
+    /// 直接运行 SwiftPM 产物（非 .app 包）时没有 bundle identity，此时通知中心不可用；
+    /// 延迟到真正需要时再取，并允许整体降级为空操作。
+    private lazy var center: UNUserNotificationCenter? = {
+        guard Bundle.main.bundleIdentifier != nil else { return nil }
+        return UNUserNotificationCenter.current()
+    }()
+
+    static func identifier(for eventID: UUID) -> String {
+        identifierPrefix + eventID.uuidString
+    }
+
+    static func eventID(from identifier: String) -> UUID? {
+        guard identifier.hasPrefix(identifierPrefix) else { return nil }
+        return UUID(uuidString: String(identifier.dropFirst(identifierPrefix.count)))
+    }
+
+    func currentStatus(_ completion: @escaping (CalendarNotificationStatus) -> Void) {
+        guard let center else {
+            completion(.unknown)
+            return
+        }
+        center.getNotificationSettings { settings in
+            let status = Self.status(for: settings.authorizationStatus)
+            DispatchQueue.main.async { completion(status) }
+        }
+    }
+
+    func requestAuthorization(_ completion: @escaping (CalendarNotificationStatus) -> Void) {
+        guard let center else {
+            completion(.unknown)
+            return
+        }
+        center.requestAuthorization(options: [.alert, .sound]) { [weak self] _, _ in
+            guard let self else { return }
+            self.currentStatus(completion)
+        }
+    }
+
+    func schedule(_ reminder: CalendarScheduledReminder) {
+        guard let center else { return }
+        let content = UNMutableNotificationContent()
+        content.title = reminder.title
+        content.subtitle = reminder.subtitle
+        content.body = reminder.body
+        content.sound = .default
+        content.threadIdentifier = "luma.calendar"
+        content.userInfo = ["eventID": reminder.eventID.uuidString]
+
+        let calendar = Calendar(identifier: .gregorian)
+        let components = calendar.dateComponents(
+            [.year, .month, .day, .hour, .minute],
+            from: reminder.fireDate
+        )
+        let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
+        let request = UNNotificationRequest(
+            identifier: Self.identifier(for: reminder.eventID),
+            content: content,
+            trigger: trigger
+        )
+        center.add(request) { error in
+            if let error {
+                NSLog("Luma calendar reminder scheduling failed: %@", error.localizedDescription)
+            }
+        }
+    }
+
+    func cancel(eventIDs: [UUID]) {
+        guard let center else { return }
+        let identifiers = eventIDs.map(Self.identifier(for:))
+        center.removePendingNotificationRequests(withIdentifiers: identifiers)
+        center.removeDeliveredNotifications(withIdentifiers: identifiers)
+    }
+
+    func cancelAll() {
+        // Luma 目前只有日历提醒一种本地通知；以后新增通知来源时这里要改成按前缀清理。
+        center?.removeAllPendingNotificationRequests()
+    }
+
+    private static func status(for status: UNAuthorizationStatus) -> CalendarNotificationStatus {
+        switch status {
+        case .authorized, .provisional, .ephemeral: .authorized
+        case .denied: .denied
+        case .notDetermined: .notDetermined
+        @unknown default: .unknown
+        }
+    }
+}
+
+/// 通知代理：Luma 在前台时也弹横幅，点击通知回到日历并定位事件。
+enum CalendarNotificationBridge {
+    @discardableResult
+    static func install(onOpenEvent: @escaping (UUID) -> Void) -> CalendarNotificationDelegate {
+        let delegate = CalendarNotificationDelegate(onOpenEvent: onOpenEvent)
+        UNUserNotificationCenter.current().delegate = delegate
+        return delegate
+    }
+}
+
+final class CalendarNotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
+    private let onOpenEvent: (UUID) -> Void
+
+    init(onOpenEvent: @escaping (UUID) -> Void) {
+        self.onOpenEvent = onOpenEvent
+    }
+
+    func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        willPresent notification: UNNotification,
+        withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
+    ) {
+        completionHandler([.banner, .sound, .list])
+    }
+
+    func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        didReceive response: UNNotificationResponse,
+        withCompletionHandler completionHandler: @escaping () -> Void
+    ) {
+        if let eventID = SystemCalendarReminderScheduler.eventID(
+            from: response.notification.request.identifier
+        ) {
+            onOpenEvent(eventID)
+        }
+        completionHandler()
+    }
+}

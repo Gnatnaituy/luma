@@ -197,6 +197,10 @@ private final class LauncherPanelFixture {
         let aiSettings = AISettings(defaults: defaults, secrets: InMemoryAISecretStore())
         let translationSettings = TranslationSettings(aiSettings: aiSettings, defaults: defaults)
         let twoFactor = TwoFactorStore(defaults: defaults, secrets: InMemoryTwoFactorSecretStore())
+        let calendarEvents = CalendarEventStore(
+            defaults: defaults,
+            scheduler: InactiveCalendarReminderScheduler()
+        )
 
         let content = LauncherView(
             model: model,
@@ -209,6 +213,7 @@ private final class LauncherPanelFixture {
             aiSettings: aiSettings,
             translationSettings: translationSettings,
             twoFactor: twoFactor,
+            calendarEvents: calendarEvents,
             pasteClipboardEntry: { _ in },
             arrangeWindow: { _ in },
             dismiss: {}
@@ -254,4 +259,21 @@ private final class LauncherPanelFixture {
         panel.orderOut(nil)
         UserDefaults().removePersistentDomain(forName: suiteName)
     }
+}
+
+
+private final class InactiveCalendarReminderScheduler: CalendarReminderScheduling {
+    func currentStatus(_ completion: @escaping (CalendarNotificationStatus) -> Void) {
+        completion(.notDetermined)
+    }
+
+    func requestAuthorization(_ completion: @escaping (CalendarNotificationStatus) -> Void) {
+        completion(.notDetermined)
+    }
+
+    func schedule(_ reminder: CalendarScheduledReminder) {}
+
+    func cancel(eventIDs: [UUID]) {}
+
+    func cancelAll() {}
 }

@@ -14,6 +14,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private let aiSettings = AISettings()
     private let twoFactor = TwoFactorStore()
     private lazy var translationSettings = TranslationSettings(aiSettings: aiSettings)
+    private lazy var calendarEvents = CalendarEventStore(scheduler: SystemCalendarReminderScheduler())
+    private var calendarNotificationDelegate: CalendarNotificationDelegate?
+    private var pendingCalendarEventID: UUID?
+    private var hasCompletedLaunch = false
     private let installedApps = InstalledAppIndex()
     private let recentUsage = RecentUsageStore()
     private let fileSearch = FileSearchIndex()
@@ -40,6 +44,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var cancellables = Set<AnyCancellable>()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        installCalendarNotificationBridge()
         configureApplicationIcon()
         NSApp.setActivationPolicy(.accessory)
         model.recentDisplayMode = applicationSettings.recentSearchDisplayMode
@@ -49,6 +54,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         applicationSettings.languageApplyHandler = { [weak self] _ in
             self?.updateStatusMenuTitles()
+            // 通知文案随界面语言生成，切换语言后重建待发提醒。
+            self?.calendarEvents.resyncNotifications()
         }
         setStatusItemVisible(applicationSettings.showsStatusBarIcon)
         clipboard.start()
@@ -76,6 +83,40 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         observePresentation()
 
         showPanel()
+        hasCompletedLaunch = true
+        presentPendingCalendarReminder()
+    }
+
+    /// 通知代理需要在启动早期安装，否则「点击通知启动 Luma」的响应拿不到。
+    private func installCalendarNotificationBridge() {
+        calendarNotificationDelegate = CalendarNotificationBridge.install { [weak self] eventID in
+            // 系统回调线程不固定，统一回主线程再动 UI 与模型。
+            DispatchQueue.main.async {
+                self?.presentCalendarReminder(eventID: eventID)
+            }
+        }
+    }
+
+    private func presentCalendarReminder(eventID: UUID) {
+        pendingCalendarEventID = eventID
+        guard hasCompletedLaunch else { return }
+        presentPendingCalendarReminder()
+    }
+
+    /// 点击提醒后打开日历并定位事件日期。若点击发生在启动完成前，先记下事件，
+    /// 等 `applicationDidFinishLaunching` 末尾面板与模型都准备好再执行。
+    private func presentPendingCalendarReminder() {
+        guard let eventID = pendingCalendarEventID else { return }
+        pendingCalendarEventID = nil
+        calendarEvents.requestFocus(on: eventID)
+        if panel?.isVisible == true {
+            // 冷启动路径上面板已经显示，别再 capture 一次前台 App，避免换屏后定位漂移。
+            NSApp.activate(ignoringOtherApps: true)
+            panel?.makeKeyAndOrderFront(nil)
+        } else {
+            showPanel()
+        }
+        model.openPlugin(.calendar)
     }
 
     private func configureApplicationIcon() {
@@ -154,6 +195,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             aiSettings: aiSettings,
             translationSettings: translationSettings,
             twoFactor: twoFactor,
+            calendarEvents: calendarEvents,
             pasteClipboardEntry: { [weak self] entry in
                 self?.pasteClipboardEntry(entry)
             },
@@ -431,7 +473,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                   isPresentingSheet: isShowingPastePermissionAlert,
                   hasAttachedSheet: panel.attachedSheet != nil,
                   // 文件选择、导出面板等模态窗口会抢走 key，此时不应收起启动器。
-                  hasModalWindow: NSApp.modalWindow != nil
+                  hasModalWindow: NSApp.modalWindow != nil,
+                  // 系统通知授权弹窗同样会抢走 key，保存事件时面板应保持显示。
+                  isRequestingNotificationAuthorization: calendarEvents.isRequestingNotificationAuthorization
               ) else { return }
         panel.orderOut(nil)
     }

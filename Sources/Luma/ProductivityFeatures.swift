@@ -108,6 +108,7 @@ enum SettingsBackup {
         "Luma.recentUsage.v1",
         "luma.stock.query-records.v1", "luma.stock.color-theme.v1", "luma.stock.data-source.v1",
         "luma.weather.locations.v1", "luma.weather.data-source.v1",
+        CalendarEventStore.storageKey,
         "luma.clipboard.retention.v1", "luma.clipboard.storage-limit.v1",
         "luma.clipboard.image-preview-size.v1",
         "luma.twofactor.accounts.v1", "luma.twofactor.auto-dismiss.v1", "luma.twofactor.highlight-expiring.v1",

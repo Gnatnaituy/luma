@@ -12,6 +12,7 @@ struct LauncherView: View {
     @ObservedObject var aiSettings: AISettings
     @ObservedObject var translationSettings: TranslationSettings
     @ObservedObject var twoFactor: TwoFactorStore
+    @ObservedObject var calendarEvents: CalendarEventStore
     let pasteClipboardEntry: (ClipboardEntry) -> Void
     let arrangeWindow: (WindowLayout) -> Void
     let dismiss: () -> Void
@@ -95,6 +96,7 @@ struct LauncherView: View {
                     weather: weather,
                     translationSettings: translationSettings,
                     twoFactor: twoFactor,
+                    calendarEvents: calendarEvents,
                     selectedText: model.selectedText,
                     arrangeWindow: arrangeWindow,
                     pasteClipboardEntry: pasteClipboardEntry,

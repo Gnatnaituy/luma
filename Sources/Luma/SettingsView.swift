@@ -425,8 +425,8 @@ struct SettingsView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(L10n.text("配置备份", "Configuration Backup")).font(.headline)
                     Text(L10n.text(
-                        "导出设置、自选项与天气地点；不会导出 AI 密钥。",
-                        "Export settings, watchlists, and weather locations. AI keys are excluded."
+                        "导出设置、自选项、天气地点与日历事件；不会导出 AI 密钥。",
+                        "Export settings, watchlists, weather locations, and calendar events. AI keys are excluded."
                     ))
                         .font(.caption).foregroundStyle(.secondary)
                 }

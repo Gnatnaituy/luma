@@ -12,6 +12,7 @@ struct PluginDetailView: View {
     @ObservedObject var weather: WeatherStore
     @ObservedObject var translationSettings: TranslationSettings
     @ObservedObject var twoFactor: TwoFactorStore
+    @ObservedObject var calendarEvents: CalendarEventStore
     let selectedText: String
     let arrangeWindow: (WindowLayout) -> Void
     let pasteClipboardEntry: (ClipboardEntry) -> Void
@@ -28,7 +29,7 @@ struct PluginDetailView: View {
         case .code: CodePluginView(clipboard: clipboard)
         case .stocks: StocksPluginView(store: stocks)
         case .weather: WeatherPluginView(store: weather)
-        case .calendar: CalendarPluginView()
+        case .calendar: CalendarPluginView(store: calendarEvents)
         case .windows: WindowManagementPluginView(arrange: arrangeWindow)
         }
     }

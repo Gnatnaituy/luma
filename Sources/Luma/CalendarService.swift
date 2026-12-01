@@ -193,6 +193,53 @@ enum LumaCalendarData {
             + String(components.day ?? 0) + "日 星期" + weekday
     }
 
+    /// 事件列表与通知正文里的时刻文本，遵循系统 12/24 小时制。
+    static func timeText(for date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = L10n.locale
+        formatter.dateStyle = .none
+        formatter.timeStyle = .short
+        return formatter.string(from: date)
+    }
+
+    /// 通知正文里的「月日 + 时刻」，中文习惯不带年份。
+    static func shortDateTimeText(for date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = L10n.locale
+        formatter.dateFormat = L10n.language == .english ? "MMM d, h:mm a" : "M月d日 HH:mm"
+        return formatter.string(from: date)
+    }
+
+    static func date(on day: Date, hour: Int, minute: Int) -> Date {
+        let components = solarCalendar.dateComponents([.year, .month, .day], from: day)
+        return solarCalendar.date(from: DateComponents(
+            year: components.year,
+            month: components.month,
+            day: components.day,
+            hour: hour,
+            minute: minute
+        )) ?? day
+    }
+
+    /// 把时间选择器里的时刻拼到日历选中的日期上。
+    static func combining(day: Date, time: Date) -> Date {
+        let components = solarCalendar.dateComponents([.hour, .minute], from: time)
+        return date(on: day, hour: components.hour ?? 9, minute: components.minute ?? 0)
+    }
+
+    /// 新建事件的默认时间：今天取下一个整点，其他日期取上午 9 点。
+    static func defaultEventTime(for day: Date, now: Date = Date()) -> Date {
+        guard solarCalendar.isDate(day, inSameDayAs: now) else {
+            return date(on: day, hour: 9, minute: 0)
+        }
+        let hour = solarCalendar.component(.hour, from: now)
+        guard hour < 23 else {
+            // 23 点后没有下一个整点可落，用当天最后一分钟兜底。
+            return date(on: day, hour: 23, minute: 59)
+        }
+        return date(on: day, hour: hour + 1, minute: 0)
+    }
+
     static func monthDays(containing date: Date, today: Date = Date()) -> [LumaCalendarDay] {
         let month = startOfMonth(date)
         let components = solarCalendar.dateComponents([.year, .month], from: month)

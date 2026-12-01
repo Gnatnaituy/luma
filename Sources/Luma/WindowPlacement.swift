@@ -145,8 +145,10 @@ enum LauncherPanelDismissalPolicy {
     static func shouldDismissOnResignKey(
         isPresentingSheet: Bool,
         hasAttachedSheet: Bool,
-        hasModalWindow: Bool = false
+        hasModalWindow: Bool = false,
+        isRequestingNotificationAuthorization: Bool = false
     ) -> Bool {
         !isPresentingSheet && !hasAttachedSheet && !hasModalWindow
+            && !isRequestingNotificationAuthorization
     }
 }
