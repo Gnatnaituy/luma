@@ -208,9 +208,8 @@ struct TranslationPluginView: View {
     @State private var didLoadClipboard = false
 
     var body: some View {
-        if settings.backend == .ai {
-            translationContent
-        } else {
+        switch settings.backend {
+        case .apple:
             Group {
                 if #available(macOS 14.4, *) {
                     translationContent
@@ -233,6 +232,8 @@ struct TranslationPluginView: View {
                     )
                 }
             }
+        case .freeAPI, .ai:
+            translationContent
         }
     }
 
@@ -255,7 +256,7 @@ struct TranslationPluginView: View {
 
                 engineDescription
 
-                if settings.backend == .ai {
+                if settings.backend != .apple {
                     LumaMenuPicker(
                         selection: $targetLanguage,
                         values: TranslationLanguage.allCases,
@@ -268,7 +269,8 @@ struct TranslationPluginView: View {
                     .buttonStyle(LumaTextButtonStyle())
                     .disabled(output.isEmpty)
 
-                if settings.backend == .ai {
+                switch settings.backend {
+                case .ai, .freeAPI:
                     Button {
                         submitTranslation()
                     } label: {
@@ -283,9 +285,9 @@ struct TranslationPluginView: View {
                     }
                     .buttonStyle(LumaTextButtonStyle(emphasis: .primary))
                     .disabled(input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                              || settings.requestTarget == nil
-                              || isLoading)
-                } else {
+                              || isLoading
+                              || (settings.backend == .ai && settings.requestTarget == nil))
+                case .apple:
                     Button(L10n.text("调用系统翻译", "Open Apple Translation")) {
                         submitTranslation()
                     }
@@ -329,14 +331,17 @@ struct TranslationPluginView: View {
 
     @ViewBuilder
     private var engineDescription: some View {
-        if settings.backend == .ai {
+        switch settings.backend {
+        case .ai:
             if let provider = settings.selectedProvider, let model = settings.selectedModel {
                 Text("\(provider.name) / \(model.name)")
                     .lineLimit(1)
             } else {
                 Text(L10n.text("请先配置 AI 模型", "Configure an AI model first"))
             }
-        } else {
+        case .freeAPI:
+            Text(L10n.text("Google 免费翻译", "Google Free Translation"))
+        case .apple:
             Text("Apple Translation")
         }
     }
@@ -367,12 +372,34 @@ struct TranslationPluginView: View {
         }
     }
 
+    private func translateWithFreeAPI() {
+        let source = input
+        let language = targetLanguage.apiCode
+        isLoading = true
+        errorMessage = nil
+        Task {
+            do {
+                output = try await FreeTranslationService().translate(
+                    text: source,
+                    targetLanguage: language
+                )
+            } catch {
+                errorMessage = error.localizedDescription
+            }
+            isLoading = false
+        }
+    }
+
     private func submitTranslation() {
         guard !input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
-        if settings.backend == .ai {
+        switch settings.backend {
+        case .ai:
             guard !isLoading else { return }
             translateWithAI()
-        } else {
+        case .freeAPI:
+            guard !isLoading else { return }
+            translateWithFreeAPI()
+        case .apple:
             errorMessage = nil
             isPresented = true
         }
@@ -425,6 +452,17 @@ struct TranslationPluginView: View {
             case .japanese: L10n.text("日语", "Japanese")
             case .korean: L10n.text("韩语", "Korean")
             case .spanish: L10n.text("西班牙语", "Spanish")
+            }
+        }
+
+        /// 免费翻译 API 使用的 Google 语言代码。
+        var apiCode: String {
+            switch self {
+            case .simplifiedChinese: "zh-CN"
+            case .english: "en"
+            case .japanese: "ja"
+            case .korean: "ko"
+            case .spanish: "es"
             }
         }
     }

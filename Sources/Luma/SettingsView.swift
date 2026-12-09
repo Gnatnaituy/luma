@@ -64,7 +64,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .clipboard: L10n.text("设置图片预览与历史记录的保存方式", "Configure image previews and clipboard history retention")
         case .twoFactor: L10n.text("管理动态口令账户与复制行为", "Manage TOTP accounts and copy behavior")
         case .ai: L10n.text("管理供应商、API 协议、密钥与模型", "Manage providers, API formats, keys, and models")
-        case .translation: L10n.text("选择系统翻译或指定 AI 模型", "Choose Apple Translation or a configured AI model")
+        case .translation: L10n.text("选择系统翻译、免费 API 或 AI 模型", "Choose Apple Translation, the free API, or a configured AI model")
         case .stocks: L10n.text("设置行情涨跌颜色主题", "Configure market data and price colors")
         case .weather: L10n.text("选择天气预报数据来源", "Choose a weather forecast data source")
         }

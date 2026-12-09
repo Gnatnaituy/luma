@@ -254,13 +254,16 @@ final class AISettings: ObservableObject {
 
 enum TranslationBackend: String, CaseIterable, Codable, Identifiable {
     case apple
+    case freeAPI
     case ai
 
     var id: String { rawValue }
     var title: String {
-        self == .apple
-            ? L10n.text("Apple 系统翻译", "Apple Translation")
-            : L10n.text("AI 模型翻译", "AI Model")
+        switch self {
+        case .apple: L10n.text("Apple 系统翻译", "Apple Translation")
+        case .freeAPI: L10n.text("免费翻译 API", "Free API")
+        case .ai: L10n.text("AI 模型翻译", "AI Model")
+        }
     }
 }
 

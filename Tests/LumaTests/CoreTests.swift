@@ -1141,6 +1141,74 @@ struct CoreTests {
             "translation AI provider and model selection persist"
         )
 
+        // 免费翻译 API 引擎：枚举、持久化、请求构造与响应解析。
+        try expect(
+            TranslationBackend.allCases.contains(.freeAPI)
+                && TranslationBackend(rawValue: "freeAPI") == .freeAPI,
+            "free API backend decodes and appears alongside the other engines"
+        )
+        let freeAPITranslationSettings = TranslationSettings(aiSettings: aiSettings, defaults: aiDefaults)
+        freeAPITranslationSettings.setBackend(.freeAPI)
+        try expect(
+            TranslationSettings(aiSettings: aiSettings, defaults: aiDefaults).backend == .freeAPI,
+            "free API backend selection persists across launches"
+        )
+        let freeAPIRequest = try FreeTranslationService.makeRequest(text: "你好 Luma", targetLanguage: "en")
+        try expect(
+            freeAPIRequest.url?.absoluteString
+                == "https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=auto&tl=en"
+                && freeAPIRequest.httpMethod == "POST"
+                && (freeAPIRequest.value(forHTTPHeaderField: "User-Agent") ?? "").hasPrefix("Mozilla/")
+                && freeAPIRequest.value(forHTTPHeaderField: "Content-Type")?.hasPrefix("application/x-www-form-urlencoded") == true
+                && freeAPIRequest.httpBody == Data("q=%E4%BD%A0%E5%A5%BD%20Luma".utf8),
+            "free API request posts form data to the Google endpoint with a browser user agent"
+        )
+        try expect(
+            try FreeTranslationService.parseResponse(
+                Data(#" [["敏捷的棕色狐狸。","en"]] "#.utf8)
+            ) == "敏捷的棕色狐狸。",
+            "free API response parsing keeps the translation and drops the detected language"
+        )
+        try expect(
+            try FreeTranslationService.parseResponse(
+                Data(#"["你好","en"]"#.utf8)
+            ) == "你好",
+            "free API flat response parsing"
+        )
+        do {
+            _ = try FreeTranslationService.parseResponse(Data(#" [["","en"]] "#.utf8))
+            throw TestFailure("empty free API translations must fail")
+        } catch FreeTranslationError.emptyResponse {
+            // Expected.
+        }
+        do {
+            _ = try FreeTranslationService.parseResponse(Data("<html>Sorry…</html>".utf8))
+            throw TestFailure("non-JSON free API responses must fail")
+        } catch FreeTranslationError.invalidResponse {
+            // Expected.
+        }
+        let chunkedText = (0..<1_400).map { "line \($0)" }.joined(separator: "\n")
+        let translatedChunks = FreeTranslationService.splitChunks(chunkedText, limit: 500)
+        try expect(
+            translatedChunks.allSatisfy { $0.content.count <= 500 }
+                && translatedChunks.reduce("") { $0 + $1.content + $1.separator } == chunkedText,
+            "free API chunking respects the limit and keeps every character"
+        )
+        let unchunkableText = String(repeating: "a", count: 1_200)
+        try expect(
+            FreeTranslationService.splitChunks(unchunkableText, limit: 500)
+                .reduce("") { $0 + $1.content + $1.separator } == unchunkableText
+                && FreeTranslationService.splitChunks(unchunkableText, limit: 500).allSatisfy {
+                    $0.content.count <= 500
+                },
+            "free API chunking hard-splits text without any break characters"
+        )
+        try expect(
+            FreeTranslationService.splitChunks("你好", limit: 500).count == 1
+                && FreeTranslationService.splitChunks("你好", limit: 500).first?.separator == "",
+            "short text translates as a single chunk without a separator"
+        )
+
         let appFixtureRoot = FileManager.default.temporaryDirectory
             .appendingPathComponent("LumaAppIndexTests-" + UUID().uuidString, isDirectory: true)
         let fakeSafari = appFixtureRoot.appendingPathComponent("Safari.app", isDirectory: true)

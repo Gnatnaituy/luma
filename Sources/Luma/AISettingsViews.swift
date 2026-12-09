@@ -506,6 +506,16 @@ struct TranslationSettingsView: View {
 
             if settings.backend == .ai {
                 aiContent
+            } else if settings.backend == .freeAPI {
+                LumaSettingsNote(
+                    title: L10n.text("无需配置", "No Configuration Required"),
+                    detail: L10n.text(
+                        "使用 Google 翻译的公开网页接口，自动识别源语言，无需 API Key 或模型配置；待翻译文本会发送到该接口，遇到限流或上游变更时错误会直接显示，可切换其他引擎。",
+                        "Uses Google Translate's public web endpoint with automatic source-language detection. No API key or model configuration is required. The text is sent to that endpoint, and rate limits or upstream changes surface as errors you can bypass by switching engines."
+                    ),
+                    symbol: "captions.bubble",
+                    tint: .blue
+                )
             } else {
                 LumaSettingsNote(
                     title: L10n.text("由系统提供", "Provided by the System"),
