@@ -159,6 +159,20 @@ enum LumaCalendarData {
         solarCalendar.date(byAdding: .year, value: value, to: startOfYear(date)) ?? date
     }
 
+    static func startOfWeek(_ date: Date) -> Date {
+        let start = startOfDay(date)
+        let weekdayOffset = (solarCalendar.component(.weekday, from: start) - solarCalendar.firstWeekday + 7) % 7
+        return solarCalendar.date(byAdding: .day, value: -weekdayOffset, to: start) ?? start
+    }
+
+    static func addingWeeks(_ value: Int, to date: Date) -> Date {
+        solarCalendar.date(byAdding: .day, value: value * 7, to: date) ?? date
+    }
+
+    static func isSameMonth(_ lhs: Date, _ rhs: Date) -> Bool {
+        startOfMonth(lhs) == startOfMonth(rhs)
+    }
+
     static func date(year: Int, month: Int) -> Date? {
         solarCalendar.date(from: DateComponents(year: year, month: month, day: 1))
     }
@@ -177,6 +191,37 @@ enum LumaCalendarData {
     static func yearTitle(for date: Date) -> String {
         let year = String(solarCalendar.component(.year, from: date))
         return L10n.language == .english ? year : year + "年"
+    }
+
+    /// 周视图标题：显示当前周的日期范围，跨月时补上月份，跨年时补上年份。
+    static func weekTitle(for date: Date) -> String {
+        let start = startOfWeek(date)
+        let end = solarCalendar.date(byAdding: .day, value: 6, to: start) ?? start
+
+        if L10n.language == .english {
+            let formatter = DateFormatter()
+            formatter.locale = L10n.locale
+            let sameMonth = isSameMonth(start, end)
+            if sameMonth {
+                formatter.dateFormat = "MMM d"
+                let startText = formatter.string(from: start)
+                formatter.dateFormat = "d, yyyy"
+                return startText + " – " + formatter.string(from: end)
+            }
+            formatter.dateFormat = "MMM d, yyyy"
+            return formatter.string(from: start) + " – " + formatter.string(from: end)
+        }
+
+        let startComponents = solarCalendar.dateComponents([.year, .month, .day], from: start)
+        let endComponents = solarCalendar.dateComponents([.year, .month, .day], from: end)
+        let startText = "\(startComponents.year ?? 0)年\(startComponents.month ?? 0)月\(startComponents.day ?? 0)日"
+        if startComponents.year == endComponents.year {
+            if startComponents.month == endComponents.month {
+                return startText + " – \(endComponents.day ?? 0)日"
+            }
+            return startText + " – \(endComponents.month ?? 0)月\(endComponents.day ?? 0)日"
+        }
+        return startText + " – \(endComponents.year ?? 0)年\(endComponents.month ?? 0)月\(endComponents.day ?? 0)日"
     }
 
     static func fullDateText(for date: Date) -> String {
@@ -255,20 +300,35 @@ enum LumaCalendarData {
             guard let cellDate = solarCalendar.date(byAdding: .day, value: index - leadingDays, to: monthStart) else {
                 return nil
             }
-            let cellComponents = solarCalendar.dateComponents([.year, .month, .day, .weekday], from: cellDate)
+            let cellComponents = solarCalendar.dateComponents([.year, .month, .day], from: cellDate)
             let isInMonth = cellComponents.month == components.month && cellComponents.year == components.year
-            return LumaCalendarDay(
-                date: startOfDay(cellDate),
-                dayNumber: cellComponents.day ?? 0,
-                isInDisplayedMonth: isInMonth,
-                isToday: startOfDay(cellDate) == normalizedToday,
-                isWeekend: cellComponents.weekday == 1 || cellComponents.weekday == 7,
-                lunarText: lunarText(for: cellDate),
-                festival: festival(for: cellDate),
-                solarTerm: solarTerm(for: cellDate),
-                holiday: holidayInfo(for: cellDate)
-            )
+            return makeDay(for: cellDate, today: normalizedToday, isInDisplayedMonth: isInMonth)
         }
+    }
+
+    /// 周视图固定从周一开始，与月视图的星期表头保持一致。
+    static func weekDays(containing date: Date, today: Date = Date()) -> [LumaCalendarDay] {
+        let weekStart = startOfWeek(date)
+        let normalizedToday = startOfDay(today)
+        return (0..<7).compactMap { offset in
+            guard let cellDate = solarCalendar.date(byAdding: .day, value: offset, to: weekStart) else { return nil }
+            return makeDay(for: cellDate, today: normalizedToday, isInDisplayedMonth: true)
+        }
+    }
+
+    private static func makeDay(for date: Date, today: Date, isInDisplayedMonth: Bool) -> LumaCalendarDay {
+        let components = solarCalendar.dateComponents([.year, .month, .day, .weekday], from: date)
+        return LumaCalendarDay(
+            date: startOfDay(date),
+            dayNumber: components.day ?? 0,
+            isInDisplayedMonth: isInDisplayedMonth,
+            isToday: startOfDay(date) == today,
+            isWeekend: components.weekday == 1 || components.weekday == 7,
+            lunarText: lunarText(for: date),
+            festival: festival(for: date),
+            solarTerm: solarTerm(for: date),
+            holiday: holidayInfo(for: date)
+        )
     }
 
     static func lunarText(for date: Date) -> String {

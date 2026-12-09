@@ -48,6 +48,30 @@ struct LauncherPanelResizeTests {
 
     @Test
     @MainActor
+    func calendarPageLeavesRoomForTheEventListBelowTheGrid() async throws {
+        _ = NSApplication.shared
+        let fixture = LauncherPanelFixture()
+        defer { fixture.tearDown() }
+
+        fixture.model.openPlugin(.calendar)
+        #expect(
+            fixture.model.preferredWindowHeight == LauncherModel.calendarExpandedWindowHeight,
+            "日历页默认高度必须包含网格下方的当天事件列表"
+        )
+        #expect(
+            LauncherModel.calendarExpandedWindowHeight > LauncherModel.defaultExpandedWindowHeight,
+            "事件列表占用日历下方空间，日历页必须比普通插件页更高"
+        )
+
+        fixture.model.openPlugin(.weather)
+        #expect(
+            fixture.model.preferredWindowHeight == LauncherModel.defaultExpandedWindowHeight,
+            "其他插件页仍保持默认高度"
+        )
+    }
+
+    @Test
+    @MainActor
     func panelTargetIncludesTheWindowDecoration() async throws {
         _ = NSApplication.shared
         let fixture = LauncherPanelFixture()

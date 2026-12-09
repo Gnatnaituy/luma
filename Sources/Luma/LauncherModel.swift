@@ -84,6 +84,8 @@ enum LauncherSearchResult: Identifiable {
 @MainActor
 final class LauncherModel: ObservableObject {
     static let defaultExpandedWindowHeight: CGFloat = 666
+    /// 日历页在日历网格下方还有当天事件列表，需要更高的默认面板。
+    static let calendarExpandedWindowHeight: CGFloat = 740
 
     /// 首屏横向布局下每个分区展示的最近条目上限。
     static let horizontalRecentItemLimit = 15
@@ -385,7 +387,11 @@ final class LauncherModel: ObservableObject {
             return Self.recentPanelHeight(sections: recentSections(displayMode: recentDisplayMode))
         case .results:
             return 430
-        case .plugin, .settings:
+        case .plugin:
+            return selectedPlugin == .calendar
+                ? Self.calendarExpandedWindowHeight
+                : Self.defaultExpandedWindowHeight
+        case .settings:
             return Self.defaultExpandedWindowHeight
         }
     }

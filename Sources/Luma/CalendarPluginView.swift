@@ -2,11 +2,13 @@ import AppKit
 import SwiftUI
 
 private enum LumaCalendarViewMode: String, CaseIterable {
+    case week
     case month
     case year
 
     var title: String {
         switch self {
+        case .week: L10n.text("周", "Week")
         case .month: L10n.text("月", "Month")
         case .year: L10n.text("年", "Year")
         }
@@ -28,12 +30,49 @@ struct CalendarPluginView: View {
     @State private var draftTitle = ""
     @State private var draftTime = Date()
     @State private var draftReminder: CalendarReminderLead? = .fiveMinutes
+    /// 待确认删除的事件；非空时弹出二次确认。
+    @State private var pendingDeletion: LumaCalendarEvent?
 
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 5), count: 7)
+    private var columns: [GridItem] {
+        Array(repeating: GridItem(.flexible(), spacing: dayCellSpacing), count: 7)
+    }
     private let yearColumns = Array(repeating: GridItem(.flexible(), spacing: 10), count: 3)
+
+    /// 月视图格子的高度与行距，窗口高度和事件区高度都按这组值推算。
+    private let dayCellHeight: CGFloat = 58
+    private let dayCellSpacing: CGFloat = 5
+    private let weekdayRowHeight: CGFloat = 20
+    private let gridSectionSpacing: CGFloat = 8
+    private let legendRowHeight: CGFloat = 15
+    /// 周视图只有一行，格子拉高后可以直接列出当天事件。
+    private let weekCellHeight: CGFloat = 220
 
     private var days: [LumaCalendarDay] {
         LumaCalendarData.monthDays(containing: displayedMonth)
+    }
+
+    private var weekDays: [LumaCalendarDay] {
+        LumaCalendarData.weekDays(containing: selectedDate)
+    }
+
+    /// 月/年/周视图共用的上方区域高度：年份视图内部滚动，避免把下方事件区挤出去。
+    private var calendarContentHeight: CGFloat {
+        switch viewMode {
+        case .week:
+            return weekdayRowHeight
+                + gridSectionSpacing
+                + weekCellHeight
+                + gridSectionSpacing
+                + legendRowHeight
+        case .month, .year:
+            let rowCount = CGFloat(max(1, days.count / 7))
+            return weekdayRowHeight
+                + gridSectionSpacing
+                + rowCount * dayCellHeight
+                + max(0, rowCount - 1) * dayCellSpacing
+                + gridSectionSpacing
+                + legendRowHeight
+        }
     }
 
     private var selectedDay: LumaCalendarDay {
@@ -56,8 +95,18 @@ struct CalendarPluginView: View {
         Set(eventCountsByDay.keys)
     }
 
+    /// 周视图每一列直接列出当天事件，按月分组只算一次。
+    private var eventsByDay: [Date: [LumaCalendarEvent]] {
+        Dictionary(grouping: store.events) { LumaCalendarData.startOfDay($0.date) }
+    }
+
     private var dayEvents: [LumaCalendarEvent] {
         store.events(on: selectedDate)
+    }
+
+    private var isCreatingEvent: Bool {
+        if case .create = editorMode { return true }
+        return false
     }
 
     var body: some View {
@@ -67,10 +116,14 @@ struct CalendarPluginView: View {
 
             HStack(alignment: .top, spacing: 0) {
                 ZStack {
-                    if viewMode == .month {
+                    switch viewMode {
+                    case .week:
+                        weekGrid
+                            .transition(LumaMotion.contentTransition)
+                    case .month:
                         calendarGrid
                             .transition(LumaMotion.contentTransition)
-                    } else {
+                    case .year:
                         yearGrid
                             .transition(LumaMotion.contentTransition)
                     }
@@ -85,7 +138,17 @@ struct CalendarPluginView: View {
                 selectedDaySummary
                     .frame(width: 228)
             }
-            .padding(16)
+            .frame(height: calendarContentHeight, alignment: .top)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .animation(LumaMotion.standard, value: calendarContentHeight)
+
+            Divider()
+
+            eventPanel
+                .padding(.horizontal, 16)
+                .padding(.vertical, 10)
+                .frame(maxHeight: .infinity, alignment: .top)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .onAppear {
@@ -98,17 +161,41 @@ struct CalendarPluginView: View {
         .onChange(of: selectedDate) { _, _ in
             if editorMode != nil { closeEditor() }
         }
+        .onChange(of: viewMode) { previousMode, mode in
+            guard mode == .week else { return }
+            if previousMode == .year,
+               LumaCalendarData.startOfYear(selectedDate) == LumaCalendarData.startOfYear(displayedMonth) {
+                // 年视图里点选的日期优先，切到周视图直接定位到它所在的那一周。
+                displayedMonth = LumaCalendarData.startOfMonth(selectedDate)
+            } else if !LumaCalendarData.isSameMonth(selectedDate, displayedMonth) {
+                // 月视图翻到别的月份后切到周视图，以正在浏览的月份为准，而不是旧选中日。
+                selectedDate = displayedMonth
+            }
+        }
         .onChange(of: store.focusRequest) { _, _ in
             applyFocusRequestIfNeeded()
+        }
+        .alert(
+            L10n.text("删除事件？", "Delete Event?"),
+            isPresented: isConfirmingDeletion,
+            presenting: pendingDeletion
+        ) { event in
+            Button(L10n.text("删除", "Delete"), role: .destructive) {
+                deleteEvent(event)
+            }
+            Button(L10n.text("取消", "Cancel"), role: .cancel) {}
+        } message: { event in
+            Text(L10n.text(
+                "将删除「\(event.title)」（\(LumaCalendarData.shortDateTimeText(for: event.date))），已排期的提醒会一并取消。",
+                "Delete \"\(event.title)\" (\(LumaCalendarData.shortDateTimeText(for: event.date)))? Its scheduled reminder will also be canceled."
+            ))
         }
     }
 
     private var toolbar: some View {
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(viewMode == .month
-                    ? LumaCalendarData.monthTitle(for: displayedMonth)
-                    : LumaCalendarData.yearTitle(for: displayedMonth))
+                Text(toolbarTitle)
                     .font(.title2.weight(.bold))
                 Text(L10n.text(
                     "公历 · 农历 · 节气 · 节假日 · 事件提醒",
@@ -126,8 +213,8 @@ struct CalendarPluginView: View {
                 }
             }
             .pickerStyle(.segmented)
-            .frame(width: 86)
-            .help(L10n.text("切换月视图或年视图", "Switch between month and year views"))
+            .frame(width: 128)
+            .help(L10n.text("切换周、月或年视图", "Switch between week, month, and year views"))
 
             Button {
                 let today = LumaCalendarData.startOfDay(Date())
@@ -139,28 +226,20 @@ struct CalendarPluginView: View {
             .buttonStyle(LumaTextButtonStyle(emphasis: .primary, height: 30))
 
             Button {
-                displayedMonth = viewMode == .month
-                    ? LumaCalendarData.addingMonths(-1, to: displayedMonth)
-                    : LumaCalendarData.addingYears(-1, to: displayedMonth)
+                moveCalendar(by: -1)
             } label: {
                 Image(systemName: "chevron.left")
             }
             .buttonStyle(LumaIconButtonStyle(size: 30))
-            .help(viewMode == .month
-                ? L10n.text("上个月", "Previous Month")
-                : L10n.text("上一年", "Previous Year"))
+            .help(previousNavigationHelp)
 
             Button {
-                displayedMonth = viewMode == .month
-                    ? LumaCalendarData.addingMonths(1, to: displayedMonth)
-                    : LumaCalendarData.addingYears(1, to: displayedMonth)
+                moveCalendar(by: 1)
             } label: {
                 Image(systemName: "chevron.right")
             }
             .buttonStyle(LumaIconButtonStyle(size: 30))
-            .help(viewMode == .month
-                ? L10n.text("下个月", "Next Month")
-                : L10n.text("下一年", "Next Year"))
+            .help(nextNavigationHelp)
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 12)
@@ -168,23 +247,79 @@ struct CalendarPluginView: View {
         .animation(LumaMotion.standard, value: displayedMonth)
     }
 
-    private var calendarGrid: some View {
-        VStack(spacing: 8) {
-            LazyVGrid(columns: columns, spacing: 5) {
-                ForEach(Array(LumaCalendarData.weekdaySymbols.enumerated()), id: \.offset) { index, weekday in
-                    Text(weekday)
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(index >= 5 ? .orange : .secondary)
-                        .frame(maxWidth: .infinity, minHeight: 20)
-                }
-            }
+    private var toolbarTitle: String {
+        switch viewMode {
+        case .week: LumaCalendarData.weekTitle(for: selectedDate)
+        case .month: LumaCalendarData.monthTitle(for: displayedMonth)
+        case .year: LumaCalendarData.yearTitle(for: displayedMonth)
+        }
+    }
 
-            LazyVGrid(columns: columns, spacing: 5) {
+    private var previousNavigationHelp: String {
+        switch viewMode {
+        case .week: L10n.text("上一周", "Previous Week")
+        case .month: L10n.text("上个月", "Previous Month")
+        case .year: L10n.text("上一年", "Previous Year")
+        }
+    }
+
+    private var nextNavigationHelp: String {
+        switch viewMode {
+        case .week: L10n.text("下一周", "Next Week")
+        case .month: L10n.text("下个月", "Next Month")
+        case .year: L10n.text("下一年", "Next Year")
+        }
+    }
+
+    private func moveCalendar(by value: Int) {
+        switch viewMode {
+        case .week:
+            let target = LumaCalendarData.addingWeeks(value, to: selectedDate)
+            selectedDate = target
+            displayedMonth = LumaCalendarData.startOfMonth(target)
+        case .month:
+            displayedMonth = LumaCalendarData.addingMonths(value, to: displayedMonth)
+        case .year:
+            displayedMonth = LumaCalendarData.addingYears(value, to: displayedMonth)
+        }
+    }
+
+    private var weekdayHeader: some View {
+        LazyVGrid(columns: columns, spacing: dayCellSpacing) {
+            ForEach(Array(LumaCalendarData.weekdaySymbols.enumerated()), id: \.offset) { index, weekday in
+                Text(weekday)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(index >= 5 ? .orange : .secondary)
+                    .frame(maxWidth: .infinity, minHeight: weekdayRowHeight)
+            }
+        }
+    }
+
+    private var calendarLegend: some View {
+        HStack(spacing: 14) {
+            legend(color: .accentColor, title: L10n.text("今天", "Today"))
+            eventLegend
+            legend(color: .green, title: L10n.text("节气", "Solar Term"))
+            legend(color: .red, title: L10n.text("节假日", "Holiday"))
+            legend(color: .orange, title: L10n.text("调休上班", "Make-up Workday"))
+            Spacer()
+        }
+        .font(.caption2)
+        .foregroundStyle(.secondary)
+        .padding(.top, 4)
+    }
+
+    private var calendarGrid: some View {
+        VStack(spacing: gridSectionSpacing) {
+            weekdayHeader
+
+            LazyVGrid(columns: columns, spacing: dayCellSpacing) {
                 ForEach(days) { day in
                     LumaCalendarDayCell(
                         day: day,
                         isSelected: day.date == selectedDate,
-                        eventCount: eventCountsByDay[day.date] ?? 0
+                        eventCount: eventCountsByDay[day.date] ?? 0,
+                        height: dayCellHeight
                     ) {
                         selectedDate = day.date
                         if !day.isInDisplayedMonth {
@@ -194,17 +329,29 @@ struct CalendarPluginView: View {
                 }
             }
 
-            HStack(spacing: 14) {
-                legend(color: .accentColor, title: L10n.text("今天", "Today"))
-                legend(color: .blue, title: L10n.text("事件", "Event"))
-                legend(color: .green, title: L10n.text("节气", "Solar Term"))
-                legend(color: .red, title: L10n.text("节假日", "Holiday"))
-                legend(color: .orange, title: L10n.text("调休上班", "Make-up Workday"))
-                Spacer()
+            calendarLegend
+        }
+    }
+
+    private var weekGrid: some View {
+        VStack(spacing: gridSectionSpacing) {
+            weekdayHeader
+
+            LazyVGrid(columns: columns, spacing: dayCellSpacing) {
+                ForEach(weekDays) { day in
+                    LumaCalendarWeekDayCell(
+                        day: day,
+                        isSelected: day.date == selectedDate,
+                        events: eventsByDay[day.date] ?? [],
+                        height: weekCellHeight
+                    ) {
+                        selectedDate = day.date
+                        displayedMonth = LumaCalendarData.startOfMonth(day.date)
+                    }
+                }
             }
-            .font(.caption2)
-            .foregroundStyle(.secondary)
-            .padding(.top, 4)
+
+            calendarLegend
         }
     }
 
@@ -240,23 +387,21 @@ struct CalendarPluginView: View {
         }
     }
 
+    private var eventLegend: some View {
+        HStack(spacing: 4) {
+            Image(systemName: "bell.fill")
+                .font(.system(size: 7, weight: .bold))
+                .foregroundStyle(Color.blue)
+            Text(L10n.text("事件", "Event"))
+        }
+    }
+
     // MARK: - 日期详情
 
     private var selectedDaySummary: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 6) {
-                Text(L10n.text("日期详情", "Date Details"))
-                    .font(.headline)
-                Spacer(minLength: 0)
-                if editorMode == nil {
-                    Button(action: beginCreating) {
-                        Image(systemName: "plus")
-                    }
-                    .buttonStyle(LumaIconButtonStyle(size: 24))
-                    .help(L10n.text("添加事件提醒", "Add Event Reminder"))
-                    .accessibilityLabel(L10n.text("添加事件提醒", "Add Event Reminder"))
-                }
-            }
+            Text(L10n.text("日期详情", "Date Details"))
+                .font(.headline)
 
             VStack(alignment: .leading, spacing: 3) {
                 Text("\(selectedDay.dayNumber)")
@@ -269,65 +414,99 @@ struct CalendarPluginView: View {
 
             Divider()
 
-            if let editorMode {
-                eventEditor(mode: editorMode)
-            } else {
-                eventSection
-                Divider()
-                dayAnnotationRows
-            }
+            dayAnnotationRows
 
             Spacer(minLength: 4)
         }
         .padding(.leading, 18)
         .padding(.top, 2)
         .animation(LumaMotion.quick, value: selectedDate)
-        .animation(LumaMotion.quick, value: editorMode)
     }
 
-    private var eventSection: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 5) {
-                Image(systemName: "bell.badge")
-                    .font(.system(size: 10, weight: .semibold))
-                Text(L10n.text("事件提醒", "Reminders"))
-                    .font(.caption.weight(.semibold))
-                Spacer(minLength: 0)
-                if !dayEvents.isEmpty {
-                    Text("\(dayEvents.count)")
-                        .font(.caption2.weight(.semibold))
-                }
+    // MARK: - 当天事件
+
+    private var eventPanel: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            eventPanelHeader
+
+            notificationHint
+
+            if isCreatingEvent {
+                eventEditor(mode: .create)
+                    .transition(LumaMotion.rowTransition)
             }
-            .foregroundStyle(.secondary)
 
             if dayEvents.isEmpty {
-                Text(L10n.text("当天还没有事件", "No events for this day"))
-                    .font(.caption)
-                    .foregroundStyle(.tertiary)
+                emptyEventPlaceholder
             } else {
                 ScrollView {
                     LazyVStack(spacing: 4) {
                         ForEach(dayEvents) { event in
-                            LumaCalendarEventRow(
-                                event: event,
-                                onEdit: { beginEditing(event) },
-                                onDelete: { store.removeEvent(id: event.id) }
-                            )
+                            if editorMode == .edit(event.id) {
+                                eventEditor(mode: .edit(event.id))
+                                    .transition(LumaMotion.rowTransition)
+                            } else {
+                                LumaCalendarEventRow(
+                                    event: event,
+                                    onEdit: { beginEditing(event) },
+                                    onDelete: { pendingDeletion = event }
+                                )
+                                .transition(LumaMotion.rowTransition)
+                            }
                         }
                     }
                 }
-                .frame(maxHeight: 150)
             }
-
-            Button { beginCreating() } label: {
-                Label(L10n.text("添加事件", "Add Event"), systemImage: "plus")
-            }
-            .buttonStyle(LumaTextButtonStyle(height: 26))
-            .frame(maxWidth: .infinity)
-
-            notificationHint
         }
+        .frame(maxHeight: .infinity, alignment: .top)
         .animation(LumaMotion.quick, value: dayEvents.map(\.id))
+        .animation(LumaMotion.quick, value: editorMode)
+    }
+
+    private var eventPanelHeader: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "bell.badge")
+                .font(.system(size: 10, weight: .semibold))
+            Text(L10n.text("事件提醒", "Reminders"))
+                .font(.caption.weight(.semibold))
+            Text("·")
+                .font(.caption2)
+                .foregroundStyle(.tertiary)
+            Text(LumaCalendarData.fullDateText(for: selectedDay.date))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            if !dayEvents.isEmpty {
+                Text("·")
+                    .font(.caption2)
+                    .foregroundStyle(.tertiary)
+                Text(L10n.text(
+                    "\(dayEvents.count) 个事件",
+                    "\(dayEvents.count) \(dayEvents.count == 1 ? "event" : "events")"
+                ))
+                    .font(.caption2)
+                    .foregroundStyle(.tertiary)
+            }
+            Spacer(minLength: 8)
+            if !isCreatingEvent {
+                Button { beginCreating() } label: {
+                    Label(L10n.text("添加事件", "Add Event"), systemImage: "plus")
+                }
+                .buttonStyle(LumaTextButtonStyle(height: 26))
+                .help(L10n.text("添加事件提醒", "Add Event Reminder"))
+            }
+        }
+        .foregroundStyle(.secondary)
+    }
+
+    private var emptyEventPlaceholder: some View {
+        VStack(spacing: 6) {
+            Image(systemName: "calendar.badge.plus")
+                .font(.system(size: 18, weight: .light))
+            Text(L10n.text("当天还没有事件", "No events for this day"))
+                .font(.caption)
+        }
+        .foregroundStyle(.tertiary)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     @ViewBuilder
@@ -335,31 +514,52 @@ struct CalendarPluginView: View {
         if store.hasReminderEvents {
             switch store.notificationStatus {
             case .denied:
-                VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 8) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .font(.system(size: 10, weight: .semibold))
                     Text(L10n.text(
                         "系统通知已关闭，提醒不会送达",
                         "Notifications are off, so reminders will not appear"
                     ))
                         .font(.caption2)
-                        .foregroundStyle(.orange)
                         .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 8)
                     Button(L10n.text("打开通知设置", "Open Notification Settings")) {
                         CalendarNotificationSettings.open()
                     }
                     .buttonStyle(LumaTextButtonStyle(height: 24))
                 }
-                .padding(8)
+                .foregroundStyle(.orange)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(
                     Color.orange.opacity(0.08),
                     in: RoundedRectangle(cornerRadius: 8, style: .continuous)
                 )
             case .notDetermined:
-                Button(L10n.text("开启通知以接收提醒", "Enable Notifications")) {
-                    store.requestNotificationAuthorizationIfNeeded()
+                HStack(spacing: 8) {
+                    Image(systemName: "bell.slash")
+                        .font(.system(size: 10, weight: .semibold))
+                    Text(L10n.text(
+                        "开启通知后，事件提醒才会送达",
+                        "Enable notifications to receive reminders"
+                    ))
+                        .font(.caption2)
+                    Spacer(minLength: 8)
+                    Button(L10n.text("开启通知", "Enable Notifications")) {
+                        store.requestNotificationAuthorizationIfNeeded()
+                    }
+                    .buttonStyle(LumaTextButtonStyle(height: 24))
                 }
-                .buttonStyle(LumaTextButtonStyle(height: 26))
-                .frame(maxWidth: .infinity)
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(
+                    Color.primary.opacity(0.035),
+                    in: RoundedRectangle(cornerRadius: 8, style: .continuous)
+                )
             case .unknown, .authorized:
                 EmptyView()
             }
@@ -426,7 +626,7 @@ struct CalendarPluginView: View {
     // MARK: - 新建与编辑
 
     private func eventEditor(mode: LumaCalendarEventEditor) -> some View {
-        LumaCalendarEventEditorForm(
+        LumaCalendarEventEditorRow(
             isCreating: mode == .create,
             title: $draftTitle,
             time: $draftTime,
@@ -441,9 +641,27 @@ struct CalendarPluginView: View {
     private func deleteAction(for mode: LumaCalendarEventEditor) -> (() -> Void)? {
         guard case .edit(let id) = mode else { return nil }
         return {
-            store.removeEvent(id: id)
+            if let event = store.event(withID: id) {
+                pendingDeletion = event
+            }
+        }
+    }
+
+    private var isConfirmingDeletion: Binding<Bool> {
+        Binding(
+            get: { pendingDeletion != nil },
+            set: { isPresented in
+                if !isPresented { pendingDeletion = nil }
+            }
+        )
+    }
+
+    private func deleteEvent(_ event: LumaCalendarEvent) {
+        store.removeEvent(id: event.id)
+        if case .edit(let id) = editorMode, id == event.id {
             closeEditor()
         }
+        pendingDeletion = nil
     }
 
     private var draftEventDate: Date {
@@ -492,7 +710,7 @@ struct CalendarPluginView: View {
     }
 }
 
-struct LumaCalendarEventEditorForm: View {
+struct LumaCalendarEventEditorRow: View {
     let isCreating: Bool
     @Binding var title: String
     @Binding var time: Date
@@ -510,72 +728,87 @@ struct LumaCalendarEventEditorForm: View {
         return eventDate.addingTimeInterval(-reminder.timeInterval)
     }
 
+    private var isReminderOverdue: Bool {
+        guard let reminderFireDate else { return false }
+        return reminderFireDate <= Date()
+    }
+
+    private var trimmedTitle: String {
+        title.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        HStack(spacing: 8) {
             Text(isCreating
                 ? L10n.text("新建事件", "New Event")
                 : L10n.text("编辑事件", "Edit Event"))
-                .font(.callout.weight(.semibold))
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .fixedSize()
 
             TextField(L10n.text("事件标题", "Event Title"), text: $title)
-                .textFieldStyle(LumaTextFieldStyle(height: 30))
+                .textFieldStyle(LumaTextFieldStyle(height: 28))
                 .focused($isTitleFocused)
                 .onSubmit(onSave)
+                .frame(minWidth: 160, maxWidth: .infinity)
 
-            HStack(spacing: 6) {
-                Text(L10n.text("时间", "Time"))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .frame(width: 34, alignment: .leading)
-                DatePicker("", selection: $time, displayedComponents: .hourAndMinute)
-                    .labelsHidden()
-                    .datePickerStyle(.field)
-            }
-
-            HStack(spacing: 6) {
-                Text(L10n.text("提醒", "Alert"))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .frame(width: 34, alignment: .leading)
-                Picker("", selection: $reminder) {
-                    Text(L10n.text("不提醒", "No Reminder")).tag(CalendarReminderLead?.none)
-                    ForEach(CalendarReminderLead.allCases) { lead in
-                        Text(lead.title).tag(CalendarReminderLead?.some(lead))
-                    }
-                }
+            DatePicker("", selection: $time, displayedComponents: .hourAndMinute)
                 .labelsHidden()
-                .pickerStyle(.menu)
-            }
+                .datePickerStyle(.field)
+                .fixedSize()
+                .help(L10n.text("事件时间", "Event Time"))
+                .accessibilityLabel(L10n.text("事件时间", "Event Time"))
 
-            if reminder != nil, let reminderFireDate, reminderFireDate <= Date() {
-                Text(L10n.text(
-                    "提醒时间已过，保存后不会发送通知",
-                    "The reminder time has passed; no notification will be sent"
-                ))
-                    .font(.caption2)
-                    .foregroundStyle(.orange)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
-            HStack(spacing: 8) {
-                if let onDelete {
-                    Button(action: onDelete) {
-                        Image(systemName: "trash")
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(.red.opacity(0.8))
-                    }
-                    .buttonStyle(LumaIconButtonStyle(size: 28))
-                    .help(L10n.text("删除事件", "Delete Event"))
-                    .accessibilityLabel(L10n.text("删除事件", "Delete Event"))
+            Picker("", selection: $reminder) {
+                Text(L10n.text("不提醒", "No Reminder")).tag(CalendarReminderLead?.none)
+                ForEach(CalendarReminderLead.allCases) { lead in
+                    Text(lead.title).tag(CalendarReminderLead?.some(lead))
                 }
-                Spacer(minLength: 0)
-                Button(L10n.text("取消", "Cancel"), action: onCancel)
-                    .buttonStyle(LumaTextButtonStyle(height: 28))
-                Button(L10n.text("保存", "Save"), action: onSave)
-                    .buttonStyle(LumaTextButtonStyle(emphasis: .primary, height: 28))
-                    .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
+            .labelsHidden()
+            .pickerStyle(.menu)
+            .fixedSize()
+            .help(L10n.text("提醒时间", "Reminder"))
+            .accessibilityLabel(L10n.text("提醒时间", "Reminder"))
+
+            if isReminderOverdue {
+                Image(systemName: "exclamationmark.circle.fill")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(.orange)
+                    .help(L10n.text(
+                        "提醒时间已过，保存后不会发送通知",
+                        "The reminder time has passed; no notification will be sent"
+                    ))
+                    .accessibilityLabel(L10n.text(
+                        "提醒时间已过，保存后不会发送通知",
+                        "The reminder time has passed; no notification will be sent"
+                    ))
+            }
+
+            if let onDelete {
+                Button(action: onDelete) {
+                    Image(systemName: "trash")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.red.opacity(0.8))
+                }
+                .buttonStyle(LumaIconButtonStyle(size: 28))
+                .help(L10n.text("删除事件", "Delete Event"))
+                .accessibilityLabel(L10n.text("删除事件", "Delete Event"))
+            }
+
+            Button(L10n.text("取消", "Cancel"), action: onCancel)
+                .buttonStyle(LumaTextButtonStyle(height: 28))
+
+            Button(L10n.text("保存", "Save"), action: onSave)
+                .buttonStyle(LumaTextButtonStyle(emphasis: .primary, height: 28))
+                .disabled(trimmedTitle.isEmpty)
         }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .background(
+            LumaTone.controlFill,
+            in: RoundedRectangle(cornerRadius: LumaRadius.control, style: .continuous)
+        )
         .onAppear {
             DispatchQueue.main.async {
                 isTitleFocused = true
@@ -591,28 +824,39 @@ private struct LumaCalendarEventRow: View {
     @State private var isHovering = false
 
     var body: some View {
-        HStack(spacing: 4) {
-            Button(action: onEdit) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(event.title)
-                        .font(.system(size: 12, weight: .medium))
-                        .lineLimit(2)
-                        .multilineTextAlignment(.leading)
-                    HStack(spacing: 4) {
-                        Text(LumaCalendarData.timeText(for: event.date))
-                        Text("·")
-                        Text(event.reminderLead?.title ?? L10n.text("不提醒", "No Reminder"))
-                            .lineLimit(1)
-                    }
+        HStack(spacing: 10) {
+            HStack(spacing: 10) {
+                Text(LumaCalendarData.timeText(for: event.date))
+                    .font(.system(size: 11, weight: .semibold, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(Color.blue.opacity(0.9))
+                    .lineLimit(1)
+                    .frame(width: 56, alignment: .leading)
+
+                Text(event.title)
+                    .font(.system(size: 12, weight: .medium))
+                    .lineLimit(1)
+                    .multilineTextAlignment(.leading)
+
+                Spacer(minLength: 8)
+
+                Text(event.reminderLead?.title ?? L10n.text("不提醒", "No Reminder"))
                     .font(.system(size: 10))
                     .foregroundStyle(.secondary)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(Rectangle())
+                    .lineLimit(1)
             }
-            .buttonStyle(.plain)
+            .frame(maxWidth: .infinity, alignment: .leading)
 
-            if isHovering {
+            HStack(spacing: 4) {
+                Button(action: onEdit) {
+                    Image(systemName: "pencil")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(LumaIconButtonStyle(size: 22))
+                .help(L10n.text("编辑事件", "Edit Event"))
+                .accessibilityLabel(L10n.text("编辑事件", "Edit Event"))
+
                 Button(action: onDelete) {
                     Image(systemName: "trash")
                         .font(.system(size: 10, weight: .semibold))
@@ -622,10 +866,12 @@ private struct LumaCalendarEventRow: View {
                 .help(L10n.text("删除事件", "Delete Event"))
                 .accessibilityLabel(L10n.text("删除事件", "Delete Event"))
             }
+            .opacity(isHovering ? 1 : 0)
+            .allowsHitTesting(isHovering)
         }
-        .padding(.horizontal, 7)
+        .padding(.horizontal, 10)
         .padding(.vertical, 6)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: 30, alignment: .leading)
         .background(
             isHovering ? LumaTone.hoverFill : LumaTone.controlFill,
             in: RoundedRectangle(cornerRadius: 8, style: .continuous)
@@ -716,10 +962,17 @@ private struct LumaCalendarYearDayCell: View {
         return .red
     }
 
+    private var backgroundFill: Color {
+        if isSelected { return Color.accentColor.opacity(0.16) }
+        // 年视图格子很小，光靠圆点不够显眼，事件日期再铺一层浅蓝底。
+        if hasEvents { return Color.blue.opacity(0.14) }
+        return .clear
+    }
+
     var body: some View {
         ZStack(alignment: .bottom) {
             RoundedRectangle(cornerRadius: 4, style: .continuous)
-                .fill(isSelected ? Color.accentColor.opacity(0.16) : .clear)
+                .fill(backgroundFill)
 
             Text("\(day.dayNumber)")
                 .font(.system(size: 10, weight: day.isToday ? .bold : .regular, design: .rounded))
@@ -734,7 +987,7 @@ private struct LumaCalendarYearDayCell: View {
                 if hasEvents {
                     Circle()
                         .fill(Color.blue)
-                        .frame(width: 3, height: 3)
+                        .frame(width: 4, height: 4)
                 }
             }
             .offset(y: -1)
@@ -753,6 +1006,7 @@ private struct LumaCalendarDayCell: View {
     let day: LumaCalendarDay
     let isSelected: Bool
     var eventCount: Int = 0
+    var height: CGFloat = 62
     let action: () -> Void
 
     private var numberColor: Color {
@@ -762,18 +1016,44 @@ private struct LumaCalendarDayCell: View {
         return .primary
     }
 
+    private var markerColor: Color {
+        if day.solarTerm != nil { return .green }
+        if day.holiday?.kind == .workday { return .orange }
+        return .red
+    }
+
+    /// 「有提醒」的醒目提示：蓝底铃铛（多个事件时带数量），比原来的 5 pt 圆点更容易扫到。
+    private var eventBadge: some View {
+        HStack(spacing: 2) {
+            Image(systemName: "bell.fill")
+                .font(.system(size: 8, weight: .bold))
+            Text("\(eventCount)")
+                .font(.system(size: 9, weight: .bold, design: .rounded))
+        }
+        .foregroundStyle(.white)
+        .padding(.horizontal, 4.5)
+        .padding(.vertical, 1.5)
+        .background(Color.blue, in: Capsule(style: .continuous))
+        .fixedSize()
+        .accessibilityHidden(true)
+    }
+
     var body: some View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 2) {
-                HStack(alignment: .top, spacing: 3) {
+                HStack(alignment: .top, spacing: 4) {
                     Text("\(day.dayNumber)")
                         .font(.system(size: 16, weight: day.isToday ? .bold : .medium, design: .rounded))
                         .foregroundStyle(numberColor)
                     Spacer(minLength: 0)
+                    if eventCount > 0 {
+                        eventBadge
+                    }
                     if day.isToday {
                         Circle()
                             .fill(Color.accentColor)
                             .frame(width: 5, height: 5)
+                            .padding(.top, 3)
                     }
                 }
 
@@ -784,30 +1064,17 @@ private struct LumaCalendarDayCell: View {
 
                 Text(day.marker ?? " ")
                     .font(.system(size: 9, weight: .medium))
-                    .foregroundStyle(
-                        day.solarTerm != nil
-                            ? .green
-                            : (day.holiday?.kind == .workday ? .orange : .red)
-                    )
+                    .foregroundStyle(markerColor)
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(.horizontal, 7)
             .padding(.vertical, 5)
-            .frame(maxWidth: .infinity, minHeight: 62, alignment: .topLeading)
+            .frame(maxWidth: .infinity, minHeight: height, alignment: .topLeading)
             .background(
                 isSelected ? Color.accentColor.opacity(0.13) : Color.primary.opacity(day.isInDisplayedMonth ? 0.028 : 0.012),
                 in: RoundedRectangle(cornerRadius: 9, style: .continuous)
             )
-            .overlay(alignment: .bottomTrailing) {
-                if eventCount > 0 {
-                    Circle()
-                        .fill(Color.blue)
-                        .frame(width: 5, height: 5)
-                        .padding(.trailing, 6)
-                        .padding(.bottom, 6)
-                }
-            }
             .overlay {
                 if day.isToday {
                     RoundedRectangle(cornerRadius: 9, style: .continuous)
@@ -829,6 +1096,121 @@ private struct LumaCalendarDayCell: View {
         if let label = day.label { values.append(label) }
         if eventCount > 0 {
             values.append(L10n.text("\(eventCount) 个事件", "\(eventCount) events"))
+        }
+        if day.isToday { values.append(L10n.text("今天", "Today")) }
+        return values.joined(separator: L10n.text("，", ", "))
+    }
+}
+
+private struct LumaCalendarWeekDayCell: View {
+    let day: LumaCalendarDay
+    let isSelected: Bool
+    let events: [LumaCalendarEvent]
+    var height: CGFloat = 220
+    let action: () -> Void
+
+    /// 格子高度有限，更多事件留给下方事件列表展示。
+    private let eventLimit = 5
+
+    private var numberColor: Color {
+        if day.holiday?.kind == .holiday || day.festival != nil { return .red }
+        if day.isWeekend { return .orange }
+        return .primary
+    }
+
+    private var markerColor: Color {
+        if day.solarTerm != nil { return .green }
+        if day.holiday?.kind == .workday { return .orange }
+        return .red
+    }
+
+    var body: some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(alignment: .top, spacing: 4) {
+                    Text("\(day.dayNumber)")
+                        .font(.system(size: 22, weight: day.isToday ? .bold : .medium, design: .rounded))
+                        .foregroundStyle(numberColor)
+                    Spacer(minLength: 0)
+                    if day.isToday {
+                        Circle()
+                            .fill(Color.accentColor)
+                            .frame(width: 5, height: 5)
+                            .padding(.top, 5)
+                    }
+                }
+
+                Text(day.lunarText)
+                    .font(.system(size: 10))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+
+                Text(day.marker ?? " ")
+                    .font(.system(size: 9, weight: .medium))
+                    .foregroundStyle(markerColor)
+                    .lineLimit(1)
+
+                if !events.isEmpty {
+                    VStack(alignment: .leading, spacing: 4) {
+                        ForEach(events.prefix(eventLimit)) { event in
+                            eventEntry(event)
+                        }
+                        if events.count > eventLimit {
+                            Text(L10n.text(
+                                "还有 \(events.count - eventLimit) 个",
+                                "\(events.count - eventLimit) more"
+                            ))
+                                .font(.system(size: 9))
+                                .foregroundStyle(.tertiary)
+                                .lineLimit(1)
+                        }
+                    }
+                    .padding(.top, 3)
+                }
+
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 7)
+            .padding(.vertical, 7)
+            .frame(maxWidth: .infinity, minHeight: height, alignment: .topLeading)
+            .background(
+                isSelected ? Color.accentColor.opacity(0.13) : Color.primary.opacity(0.028),
+                in: RoundedRectangle(cornerRadius: 9, style: .continuous)
+            )
+            .overlay {
+                if day.isToday {
+                    RoundedRectangle(cornerRadius: 9, style: .continuous)
+                        .stroke(Color.accentColor.opacity(0.65), lineWidth: 1)
+                }
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(accessibilityLabel)
+        .animation(LumaMotion.quick, value: isSelected)
+    }
+
+    private func eventEntry(_ event: LumaCalendarEvent) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(event.title)
+                .font(.system(size: 10, weight: .medium))
+                .foregroundStyle(.primary)
+                .lineLimit(1)
+            Text(LumaCalendarData.timeText(for: event.date))
+                .font(.system(size: 8.5, weight: .semibold, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(Color.blue.opacity(0.85))
+                .lineLimit(1)
+        }
+    }
+
+    private var accessibilityLabel: String {
+        var values = [
+            L10n.text("\(day.dayNumber)日", "Day \(day.dayNumber)"),
+            day.lunarText
+        ]
+        if let label = day.label { values.append(label) }
+        if !events.isEmpty {
+            values.append(L10n.text("\(events.count) 个事件", "\(events.count) events"))
         }
         if day.isToday { values.append(L10n.text("今天", "Today")) }
         return values.joined(separator: L10n.text("，", ", "))

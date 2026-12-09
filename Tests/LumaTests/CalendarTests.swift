@@ -47,6 +47,40 @@ struct CalendarTests {
         )
     }
 
+    @Test
+    func weekViewFollowsTheSelectedWeek() throws {
+        let formatter = DateFormatter()
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.dateFormat = "yyyy-MM-dd"
+        formatter.timeZone = .current
+        let thursday = try #require(formatter.date(from: "2026-12-10"))
+        let yearEnd = try #require(formatter.date(from: "2026-12-31"))
+        let monday = try #require(formatter.date(from: "2026-12-07"))
+        let sunday = try #require(formatter.date(from: "2026-12-13"))
+
+        let week = LumaCalendarData.weekDays(containing: thursday, today: thursday)
+        try expect(week.count == 7, "week view always shows seven days")
+        try expect(week.first?.date == LumaCalendarData.startOfDay(monday), "week view starts on Monday")
+        try expect(week.last?.date == LumaCalendarData.startOfDay(sunday), "week view ends on Sunday")
+        try expect(week.contains { $0.isToday }, "week view marks today")
+        try expect(
+            LumaCalendarData.weekTitle(for: thursday) == "2026年12月7日 – 13日",
+            "week title collapses the shared month"
+        )
+        try expect(
+            LumaCalendarData.weekTitle(for: yearEnd) == "2026年12月28日 – 2027年1月3日",
+            "week title keeps both years when the week crosses new year"
+        )
+        try expect(
+            LumaCalendarData.startOfWeek(thursday) == LumaCalendarData.startOfDay(monday),
+            "startOfWeek anchors to Monday"
+        )
+        try expect(
+            formatter.string(from: LumaCalendarData.addingWeeks(1, to: thursday)) == "2026-12-17",
+            "week navigation advances seven days and keeps the weekday"
+        )
+    }
+
     private func expect(_ condition: @autoclosure () throws -> Bool, _ name: String) throws {
         guard try condition() else { throw TestFailure(name) }
     }
