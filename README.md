@@ -61,7 +61,10 @@ cd luma
 | 股票盯盘 | 查询 A 股、港股、美股的公网延迟行情与多周期走势 |
 | 天气 | 多地点天气、逐小时预报与七日预报 |
 | 日历 | 查看公历、农历、节气、传统节日和内置年份的节假日安排，添加带提醒的本地事件 |
+| 文件传输 | 与已配对的 Android 手机在局域网内互发文件与文本片段，收发全程加密 |
 | 窗口管理 | 将当前窗口排列到左半屏、右半屏、最大化或居中 |
+
+Luma 还有一个轻量的 Android 客户端（`android/`，Kotlin + Compose），移植日历、股票、两步验证三个插件并支持与 Mac 互传文件，通过局域网与 Mac 端双向同步，无需云端账号。设计与协议见 [docs/android-design.md](docs/android-design.md)、[docs/sync-protocol.md](docs/sync-protocol.md) 与 [docs/transfer-protocol.md](docs/transfer-protocol.md)。
 
 编码小助手把 28 个工具按 JSON / 编码 / 哈希 / 命名 / 生成 / 文本分页，输入与输出都带 JSON 语法高亮，结果可以一键「交换」回输入做连续处理：
 
@@ -71,7 +74,7 @@ cd luma
 
 ![剪贴板](docs/screenshots/clipboard.png)
 
-设置页分为「应用设置」与「插件设置」两组，可以启用停用插件、修改搜索关键词、绑定关键词快捷键，以及配置菜单栏图标、面板透明度、最近使用布局、登录时启动、语言和配置导入导出：
+设置页分为「应用设置」与「插件设置」两组，可以启用停用插件、修改搜索关键词、绑定关键词快捷键，以及配置菜单栏图标、面板透明度、最近使用布局、登录时启动、语言和配置导入导出。「应用设置」里的「局域网同步」开启后，Mac 端在局域网内提供加密同步服务：用 Android 客户端扫二维码配对，日历事件、股票自选与两步验证账户即双向同步（手机新增的也会回到 Mac）；两步验证密钥默认不同步，需要两端分别显式打开开关，且随时可以撤销设备。
 
 ![设置](docs/screenshots/settings.png)
 
@@ -92,15 +95,18 @@ cd luma
 
 ## 隐私与本地数据
 
-Luma 只在使用对应能力时访问系统服务或网络：辅助功能用于粘贴、读取选中文本与窗口管理，通知用于送达日历事件提醒，钥匙串保存 AI API Key 与两步验证密钥，网络仅在请求股票、天气或用户自己配置的 AI 服务时使用。
+Luma 只在使用对应能力时访问系统服务或网络：辅助功能用于粘贴、读取选中文本与窗口管理，通知用于送达日历事件提醒与文件接收提醒，钥匙串保存 AI API Key、两步验证密钥以及局域网同步的配对密钥/设备表；网络仅用于请求股票、天气、用户配置的 AI 服务，以及在与已配对 Android 设备之间传输同步/文件数据。
 
 | 数据 | 存储位置 |
 | --- | --- |
 | 剪贴板历史与图片 | `~/Library/Application Support/Luma/Clipboard`（不参与系统备份） |
 | 插件与应用设置、日历事件 | `UserDefaults` |
-| AI API Key、两步验证密钥 | macOS 钥匙串 |
+| AI API Key、两步验证密钥、局域网同步配对密钥与设备表 | macOS 钥匙串 |
+| 文件传输接收目录 | `~/Downloads/Luma` |
 
-配置导出包含快捷键、插件设置、自选股票、天气地点和日历事件，不包含钥匙串中的任何密钥。二维码只在本机用 Vision 识别，不会上传。选择 AI 翻译时，Luma 会把待翻译文本发往用户配置的接口；选择免费翻译 API 时，则发往 Google 翻译的公开网页接口。
+配置导出包含快捷键、插件设置、自选股票、天气地点、日历事件，以及同步/文件传输的开关状态，不包含钥匙串中的任何密钥。二维码只在本机用 Vision 识别，不会上传。选择 AI 翻译时，Luma 会把待翻译文本发往用户配置的接口；选择免费翻译 API 时，则发往 Google 翻译的公开网页接口。
+
+局域网同步不经过任何云服务：配对密钥通过二维码在屏幕间传递，同步流量全部 AES-256-GCM 加密；已配对设备列表可在设置中随时撤销。「文件传输」插件走同一条加密通道：手机发来的文件落在 `~/Downloads/Luma`，文本片段自动进剪贴板；文件也可以从 Mac 拖到插件页直接发往手机。
 
 辅助功能授权与应用的身份和安装路径绑定，日常使用请保持 `/Applications/Luma.app`，避免重复授权或权限失效。
 
@@ -122,13 +128,17 @@ Sources/Luma/
 ├── *PluginView*.swift       # 各插件的原生 SwiftUI 界面
 ├── *Service.swift           # 日历、股票、天气与 AI 服务
 ├── Clipboard*.swift         # 剪贴板采集、粘贴与本地存储
+├── Sync*.swift              # 局域网同步：合并引擎、HTTP 服务、配对与设置
+├── Transfer*.swift          # 文件传输：收发会话、命名/校验与插件界面
 ├── SettingsView.swift       # 分类设置界面
 └── Localization.swift       # 中文与 English 本地化
 
-Tests/LumaTests/             # 核心、日历、性能与功能测试
+Tests/LumaTests/             # 核心、日历、性能、同步/传输与功能测试
+android/                    # Android 客户端（Kotlin + Compose，含架构契约与共享 fixtures 测试）
 scripts/                     # 构建、打包、安装与测试脚本
 Resources/                   # Info.plist 与应用图标
-docs/screenshots/            # README 截图
+docs/                       # 设计方案、同步/传输协议与共享 fixtures
+docs/screenshots/           # README 截图
 ```
 
 `CommandCatalog` 是插件元数据的唯一来源。插件都是编译期原生模块，不加载第三方网页或运行时插件代码。
