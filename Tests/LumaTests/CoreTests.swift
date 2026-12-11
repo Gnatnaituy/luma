@@ -380,6 +380,14 @@ struct CoreTests {
             ),
             "launcher dismisses after genuinely losing focus"
         )
+        try expect(
+            !LauncherPanelDismissalPolicy.shouldDismissOnResignKey(
+                isPresentingSheet: false,
+                hasAttachedSheet: false,
+                isPinned: true
+            ),
+            "pinned launcher stays visible after losing focus"
+        )
 
         let eastMoneyFixture: [String: Any] = [
             "rc": 0,
@@ -996,7 +1004,7 @@ struct CoreTests {
         )
         try expect(
             SettingsCategory.allCases.map(\.title) == ["应用设置", "插件设置"]
-                && SettingsCategory.application.sections.map(\.title) == ["通用设置", "快捷键管理"]
+                && SettingsCategory.application.sections.map(\.title) == ["通用设置", "快捷键管理", "局域网同步"]
                 && SettingsCategory.plugins.sections.map(\.title) == ["插件管理", "剪贴板设置", "两步验证设置", "AI 管理", "翻译设置", "股票设置", "天气设置"],
             "settings navigation groups application and plugin configuration"
         )

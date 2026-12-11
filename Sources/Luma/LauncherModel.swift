@@ -105,6 +105,9 @@ final class LauncherModel: ObservableObject {
     }
     @Published var selectedPlugin: Plugin? = nil
     @Published var isShowingSettings = false
+    /// 面板「固定/脱离」状态：固定时面板失去焦点不再自动收起，
+    /// 便于拖拽文件（文件传输）等跨应用操作。
+    @Published var isPinned = false
     @Published var selectedResult = 0
     @Published var isShowingActions = false
     @Published var recentSelection = 0

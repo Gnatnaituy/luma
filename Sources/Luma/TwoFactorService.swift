@@ -562,6 +562,9 @@ final class TwoFactorStore: ObservableObject {
     }
 
     @Published private(set) var accounts: [TwoFactorAccount] = []
+    /// 密钥表版本号：任何密钥增删改都会自增。同步引擎订阅它，在账户变更发布完成后再补算
+    /// 密钥墓碑——`@Published accounts` 的 sink 在 willSet 阶段触发，此时读到的还是旧账户。
+    @Published private(set) var secretsRevision = 0
     /// 复制验证码后自动收起面板，默认开启：符合启动器「取码即走」的用法。
     @Published var autoDismissesAfterCopy: Bool {
         didSet { defaults.set(autoDismissesAfterCopy, forKey: autoDismissKey) }
@@ -699,6 +702,7 @@ final class TwoFactorStore: ObservableObject {
                 accounts[index] = restored
             }
             persist()
+            secretsRevision &+= 1
             return .restored(restored)
         }
         let account = TwoFactorAccount(draft: value, createdAt: date)
@@ -706,6 +710,7 @@ final class TwoFactorStore: ObservableObject {
         secretCache[account.id] = value.normalizedSecret
         accounts.append(account)
         persist()
+        secretsRevision &+= 1
         return .added(account)
     }
 
@@ -741,13 +746,15 @@ final class TwoFactorStore: ObservableObject {
         updated.digits = value.digits
         updated.period = value.period
 
-        if value.normalizedSecret != secret(for: updated) {
+        let secretChanged = value.normalizedSecret != secret(for: updated)
+        if secretChanged {
             guard secrets.setSecret(value.normalizedSecret, for: updated.id) else { return false }
             secretCache[updated.id] = value.normalizedSecret
         }
         accounts[index] = updated
         codeCache[updated.id] = nil
         persist()
+        if secretChanged { secretsRevision &+= 1 }
         return true
     }
 
@@ -758,6 +765,8 @@ final class TwoFactorStore: ObservableObject {
         secretCache[account.id] = nil
         codeCache[account.id] = nil
         persist()
+        // 账户已从 accounts 移除后再发版本号，引擎读到的 currentSecrets 才不含被删密钥。
+        secretsRevision &+= 1
     }
 
     func removeAll() {
@@ -766,6 +775,40 @@ final class TwoFactorStore: ObservableObject {
         secretCache = [:]
         codeCache = [:]
         persist()
+        secretsRevision &+= 1
+    }
+
+    // MARK: 同步引擎专用
+
+    /// 用合并结果整体替换账户全集（协议 §6 应用路径）。调用方保证 id 唯一。
+    func replaceAllAccounts(_ values: [TwoFactorAccount]) {
+        accounts = values
+        codeCache.removeAll()
+        persist()
+    }
+
+    /// 应用同步到的密钥（仅当本端「同步两步验证密钥」开关打开时由引擎调用）。
+    func syncSetSecrets(_ values: [UUID: String]) {
+        var changed = false
+        for (id, secret) in values {
+            guard secrets.setSecret(secret, for: id) else { continue }
+            secretCache[id] = secret
+            codeCache[id] = nil
+            changed = true
+        }
+        if changed { secretsRevision &+= 1 }
+    }
+
+    /// 移除同步到的墓碑密钥。
+    func syncRemoveSecrets(_ ids: [UUID]) {
+        var changed = false
+        for id in ids {
+            guard secrets.removeSecret(for: id) else { continue }
+            secretCache[id] = nil
+            codeCache[id] = nil
+            changed = true
+        }
+        if changed { secretsRevision &+= 1 }
     }
 
     private func persist() {

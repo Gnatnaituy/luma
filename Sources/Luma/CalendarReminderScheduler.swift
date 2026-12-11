@@ -93,11 +93,15 @@ final class SystemCalendarReminderScheduler: CalendarReminderScheduling {
     }
 }
 
-/// 通知代理：Luma 在前台时也弹横幅，点击通知回到日历并定位事件。
+/// 通知代理：Luma 在前台时也弹横幅；点击日历通知回到日历并定位事件，
+/// 点击文件传输通知在 Finder 中显示收到的文件。
 enum CalendarNotificationBridge {
     @discardableResult
-    static func install(onOpenEvent: @escaping (UUID) -> Void) -> CalendarNotificationDelegate {
-        let delegate = CalendarNotificationDelegate(onOpenEvent: onOpenEvent)
+    static func install(
+        onOpenEvent: @escaping (UUID) -> Void,
+        onOpenTransfer: ((String) -> Void)? = nil
+    ) -> CalendarNotificationDelegate {
+        let delegate = CalendarNotificationDelegate(onOpenEvent: onOpenEvent, onOpenTransfer: onOpenTransfer)
         UNUserNotificationCenter.current().delegate = delegate
         return delegate
     }
@@ -105,9 +109,11 @@ enum CalendarNotificationBridge {
 
 final class CalendarNotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
     private let onOpenEvent: (UUID) -> Void
+    private let onOpenTransfer: ((String) -> Void)?
 
-    init(onOpenEvent: @escaping (UUID) -> Void) {
+    init(onOpenEvent: @escaping (UUID) -> Void, onOpenTransfer: ((String) -> Void)? = nil) {
         self.onOpenEvent = onOpenEvent
+        self.onOpenTransfer = onOpenTransfer
     }
 
     func userNotificationCenter(
@@ -127,6 +133,9 @@ final class CalendarNotificationDelegate: NSObject, UNUserNotificationCenterDele
             from: response.notification.request.identifier
         ) {
             onOpenEvent(eventID)
+        } else if let path = response.notification.request.content.userInfo["path"] as? String,
+                  !path.isEmpty {
+            onOpenTransfer?(path)
         }
         completionHandler()
     }

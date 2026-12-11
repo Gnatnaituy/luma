@@ -30,5 +30,11 @@
 	<true/>
 	<key>NSSupportsAutomaticGraphicsSwitching</key>
 	<true/>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Luma 使用本地网络与你的 Android 设备同步日历、天气、股票与两步验证数据。</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_luma._tcp</string>
+	</array>
 </dict>
 </plist>

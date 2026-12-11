@@ -220,6 +220,14 @@ final class CalendarEventStore: ObservableObject {
         resyncNotifications()
     }
 
+    /// 同步引擎专用：用合并结果整体替换事件全集（协议 §6 应用路径）。
+    /// 只做排序、持久化与提醒重建，不逐条触发授权请求；调用方保证记录合法。
+    func replaceAll(_ values: [LumaCalendarEvent]) {
+        events = sorted(values)
+        persist()
+        resyncNotifications()
+    }
+
     // MARK: - 通知授权
 
     func refreshNotificationStatus() {

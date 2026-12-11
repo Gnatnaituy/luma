@@ -15,6 +15,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private let twoFactor = TwoFactorStore()
     private lazy var translationSettings = TranslationSettings(aiSettings: aiSettings)
     private lazy var calendarEvents = CalendarEventStore(scheduler: SystemCalendarReminderScheduler())
+    private lazy var syncEngine = SyncEngine(
+        calendar: calendarEvents,
+        weather: weather,
+        stocks: stocks,
+        twoFactor: twoFactor
+    )
+    private lazy var syncServer = SyncServer(engine: syncEngine, transferHandler: transferManager)
+    private lazy var transferManager = TransferManager(macDeviceId: syncEngine.deviceId)
+    private lazy var syncSettings = SyncSettingsModel(engine: syncEngine, server: syncServer)
     private var calendarNotificationDelegate: CalendarNotificationDelegate?
     private var pendingCalendarEventID: UUID?
     private var hasCompletedLaunch = false
@@ -60,6 +69,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         setStatusItemVisible(applicationSettings.showsStatusBarIcon)
         clipboard.start()
         installedApps.start()
+        // 上次开启过局域网同步就自动恢复监听。
+        syncSettings.restoreServerIfEnabled()
 
         shortcutSettings.applyHandler = { [weak self] shortcut in
             self?.replaceHotKey(with: shortcut) ?? false
@@ -89,12 +100,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     /// 通知代理需要在启动早期安装，否则「点击通知启动 Luma」的响应拿不到。
     private func installCalendarNotificationBridge() {
-        calendarNotificationDelegate = CalendarNotificationBridge.install { [weak self] eventID in
-            // 系统回调线程不固定，统一回主线程再动 UI 与模型。
-            DispatchQueue.main.async {
-                self?.presentCalendarReminder(eventID: eventID)
+        calendarNotificationDelegate = CalendarNotificationBridge.install(
+            onOpenEvent: { [weak self] eventID in
+                // 系统回调线程不固定，统一回主线程再动 UI 与模型。
+                DispatchQueue.main.async {
+                    self?.presentCalendarReminder(eventID: eventID)
+                }
+            },
+            onOpenTransfer: { path in
+                DispatchQueue.main.async {
+                    NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
+                }
             }
-        }
+        )
     }
 
     private func presentCalendarReminder(eventID: UUID) {
@@ -196,6 +214,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             translationSettings: translationSettings,
             twoFactor: twoFactor,
             calendarEvents: calendarEvents,
+            sync: syncSettings,
+            transfer: transferManager,
             pasteClipboardEntry: { [weak self] entry in
                 self?.pasteClipboardEntry(entry)
             },
@@ -475,7 +495,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                   // 文件选择、导出面板等模态窗口会抢走 key，此时不应收起启动器。
                   hasModalWindow: NSApp.modalWindow != nil,
                   // 系统通知授权弹窗同样会抢走 key，保存事件时面板应保持显示。
-                  isRequestingNotificationAuthorization: calendarEvents.isRequestingNotificationAuthorization
+                  isRequestingNotificationAuthorization: calendarEvents.isRequestingNotificationAuthorization,
+                  // 固定/脱离模式：跨应用操作（拖拽文件等）时不自动收起。
+                  isPinned: model.isPinned
               ) else { return }
         panel.orderOut(nil)
     }

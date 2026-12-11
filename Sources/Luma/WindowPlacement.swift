@@ -146,9 +146,11 @@ enum LauncherPanelDismissalPolicy {
         isPresentingSheet: Bool,
         hasAttachedSheet: Bool,
         hasModalWindow: Bool = false,
-        isRequestingNotificationAuthorization: Bool = false
+        isRequestingNotificationAuthorization: Bool = false,
+        isPinned: Bool = false
     ) -> Bool {
-        !isPresentingSheet && !hasAttachedSheet && !hasModalWindow
+        guard !isPinned else { return false }
+        return !isPresentingSheet && !hasAttachedSheet && !hasModalWindow
             && !isRequestingNotificationAuthorization
     }
 }

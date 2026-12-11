@@ -9,11 +9,13 @@ struct LauncherHeader: View {
     let placeholder: String
     let showsBackButton: Bool
     let isShowingSettings: Bool
+    let isPinned: Bool
     let onSubmit: () -> Void
     let onMove: (Int) -> Void
     let onHorizontalMove: (Int) -> Bool
     let onEscape: () -> Void
     let onBack: () -> Void
+    let onTogglePinned: () -> Void
     let onToggleSettings: () -> Void
 
     @State private var isComposing = false
@@ -43,6 +45,19 @@ struct LauncherHeader: View {
             }
 
             searchField
+
+            Button(action: onTogglePinned) {
+                Image(systemName: isPinned ? "pin.fill" : "pin")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(isPinned ? Color.accentColor : Color.secondary)
+            }
+            .buttonStyle(LumaIconButtonStyle(
+                size: LumaChromeMetrics.iconButtonSize,
+                cornerRadius: LumaRadius.control
+            ))
+            .help(isPinned
+                ? L10n.text("取消固定（面板将随焦点自动隐藏）", "Unpin (the panel hides when it loses focus)")
+                : L10n.text("固定面板（失去焦点不自动收起，便于拖拽文件）", "Pin the panel (stays visible without focus, e.g. for file drops)"))
 
             Button(action: onToggleSettings) {
                 Image(systemName: "ellipsis")

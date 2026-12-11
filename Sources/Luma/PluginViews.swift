@@ -13,6 +13,7 @@ struct PluginDetailView: View {
     @ObservedObject var translationSettings: TranslationSettings
     @ObservedObject var twoFactor: TwoFactorStore
     @ObservedObject var calendarEvents: CalendarEventStore
+    @ObservedObject var transfer: TransferManager
     let selectedText: String
     let arrangeWindow: (WindowLayout) -> Void
     let pasteClipboardEntry: (ClipboardEntry) -> Void
@@ -30,6 +31,7 @@ struct PluginDetailView: View {
         case .stocks: StocksPluginView(store: stocks)
         case .weather: WeatherPluginView(store: weather)
         case .calendar: CalendarPluginView(store: calendarEvents)
+        case .transfer: TransferPluginView(transfer: transfer)
         case .windows: WindowManagementPluginView(arrange: arrangeWindow)
         }
     }

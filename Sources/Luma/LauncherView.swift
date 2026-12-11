@@ -13,6 +13,8 @@ struct LauncherView: View {
     @ObservedObject var translationSettings: TranslationSettings
     @ObservedObject var twoFactor: TwoFactorStore
     @ObservedObject var calendarEvents: CalendarEventStore
+    @ObservedObject var sync: SyncSettingsModel
+    @ObservedObject var transfer: TransferManager
     let pasteClipboardEntry: (ClipboardEntry) -> Void
     let arrangeWindow: (WindowLayout) -> Void
     let dismiss: () -> Void
@@ -61,6 +63,7 @@ struct LauncherView: View {
             placeholder: headerPlaceholder,
             showsBackButton: model.presentation == .plugin || model.presentation == .settings,
             isShowingSettings: model.isShowingSettings,
+            isPinned: model.isPinned,
             onSubmit: model.activateSelected,
             onMove: model.moveSelection,
             onHorizontalMove: model.moveSelectionHorizontally,
@@ -68,6 +71,7 @@ struct LauncherView: View {
                 if !model.handleEscape() { dismiss() }
             },
             onBack: model.returnToSearch,
+            onTogglePinned: { model.isPinned.toggle() },
             onToggleSettings: {
                 if model.isShowingSettings { model.returnToSearch() }
                 else { model.showSettings() }
@@ -97,6 +101,7 @@ struct LauncherView: View {
                     translationSettings: translationSettings,
                     twoFactor: twoFactor,
                     calendarEvents: calendarEvents,
+                    transfer: transfer,
                     selectedText: model.selectedText,
                     arrangeWindow: arrangeWindow,
                     pasteClipboardEntry: pasteClipboardEntry,
@@ -113,7 +118,8 @@ struct LauncherView: View {
                 clipboard: clipboard,
                 aiSettings: aiSettings,
                 translationSettings: translationSettings,
-                twoFactor: twoFactor
+                twoFactor: twoFactor,
+                sync: sync
             )
         case .search:
             RecentItemsView(model: model)

@@ -23,6 +23,7 @@ enum SettingsCategory: String, CaseIterable, Identifiable {
 enum SettingsSection: String, CaseIterable, Identifiable {
     case application
     case shortcuts
+    case sync
     case pluginKeywords
     case clipboard
     case twoFactor
@@ -37,6 +38,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         switch self {
         case .application: L10n.text("通用设置", "General")
         case .shortcuts: L10n.text("快捷键管理", "Shortcuts")
+        case .sync: L10n.text("局域网同步", "LAN Sync")
         case .pluginKeywords: L10n.text("插件管理", "Plugin Management")
         case .clipboard: L10n.text("剪贴板设置", "Clipboard")
         case .twoFactor: L10n.text("两步验证设置", "Two-Factor")
@@ -49,7 +51,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
 
     var category: SettingsCategory {
         switch self {
-        case .application, .shortcuts:
+        case .application, .shortcuts, .sync:
             .application
         case .pluginKeywords, .clipboard, .twoFactor, .ai, .translation, .stocks, .weather:
             .plugins
@@ -60,6 +62,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         switch self {
         case .application: L10n.text("配置 Luma 的系统集成与显示方式", "Configure Luma's system integration and appearance")
         case .shortcuts: L10n.text("配置全局唤起与关键词快捷键", "Configure global and keyword shortcuts")
+        case .sync: L10n.text("与 Android 端在同一局域网内双向同步数据", "Two-way sync with the Android client over your local network")
         case .pluginKeywords: L10n.text("控制插件启用状态与搜索关键词", "Control plugin availability and search keywords")
         case .clipboard: L10n.text("设置图片预览与历史记录的保存方式", "Configure image previews and clipboard history retention")
         case .twoFactor: L10n.text("管理动态口令账户与复制行为", "Manage TOTP accounts and copy behavior")
@@ -74,6 +77,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         switch self {
         case .application: "app.badge"
         case .shortcuts: "keyboard"
+        case .sync: "wifi.router"
         case .pluginKeywords: "text.badge.plus"
         case .clipboard: "clipboard"
         case .twoFactor: "lock.badge.clock"
@@ -95,6 +99,7 @@ struct SettingsView: View {
     @ObservedObject var aiSettings: AISettings
     @ObservedObject var translationSettings: TranslationSettings
     @ObservedObject var twoFactor: TwoFactorStore
+    @ObservedObject var sync: SyncSettingsModel
     @State private var selection: SettingsSection = .application
     @State private var backupMessage = ""
     @State private var isConfirmingTwoFactorReset = false
@@ -116,6 +121,7 @@ struct SettingsView: View {
         aiSettings: AISettings,
         translationSettings: TranslationSettings,
         twoFactor: TwoFactorStore,
+        sync: SyncSettingsModel,
         initialSelection: SettingsSection = .application
     ) {
         self.applicationSettings = applicationSettings
@@ -127,6 +133,7 @@ struct SettingsView: View {
         self.aiSettings = aiSettings
         self.translationSettings = translationSettings
         self.twoFactor = twoFactor
+        self.sync = sync
         _selection = State(initialValue: initialSelection)
     }
 
@@ -223,6 +230,8 @@ struct SettingsView: View {
             applicationContent
         case .shortcuts:
             shortcutContent
+        case .sync:
+            SyncSettingsSection(model: sync)
         case .pluginKeywords:
             pluginContent
         case .clipboard:

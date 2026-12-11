@@ -1164,6 +1164,64 @@ final class WeatherStore: ObservableObject {
         }
     }
 
+    /// 同步引擎专用：让地点集合与合并结果一致（协议 §6 应用路径）。
+    /// 已有地点只更新元数据，保留本地快照（快照数据不同步）；新地点先落占位快照
+    /// （`weatherCode = -100`，界面显示为未知天气），由 `refreshAll` 或下次打开时拉取真实数据。
+    /// 返回是否发生了变化，供调用方决定是否触发后台刷新。
+    @discardableResult
+    func ensureLocations(_ locations: [WeatherLocation]) -> Bool {
+        var changed = false
+        let incoming = Dictionary(uniqueKeysWithValues: locations.map { ($0.id, $0) })
+        for index in records.indices {
+            guard let location = incoming[records[index].id],
+                  records[index].location != location else { continue }
+            let snapshot = records[index]
+            records[index] = WeatherSnapshot(
+                location: location,
+                current: snapshot.current,
+                hourly: snapshot.hourly,
+                daily: snapshot.daily,
+                fetchedAt: snapshot.fetchedAt
+            )
+            changed = true
+        }
+        for location in locations where !records.contains(where: { $0.id == location.id }) {
+            records.insert(placeholderSnapshot(for: location), at: 0)
+            changed = true
+        }
+        let keep = Set(locations.map(\.id))
+        if records.contains(where: { !keep.contains($0.id) }) {
+            records.removeAll { !keep.contains($0.location.id) }
+            if selectedLocationID.map({ !keep.contains($0) }) == true {
+                selectedLocationID = records.first?.id
+            }
+            changed = true
+        }
+        if changed { save() }
+        return changed
+    }
+
+    /// 占位快照：`-100` 不在任何天气码表内，界面按「未知天气」渲染。
+    private func placeholderSnapshot(for location: WeatherLocation) -> WeatherSnapshot {
+        WeatherSnapshot(
+            location: location,
+            current: CurrentWeather(
+                time: "",
+                temperature: 0,
+                apparentTemperature: 0,
+                humidity: 0,
+                precipitation: 0,
+                weatherCode: -100,
+                windSpeed: 0,
+                windDirection: 0,
+                isDay: true
+            ),
+            hourly: [],
+            daily: [],
+            fetchedAt: .distantPast
+        )
+    }
+
     private func upsert(_ snapshot: WeatherSnapshot) {
         if let index = records.firstIndex(where: { $0.id == snapshot.id }) {
             records[index] = snapshot

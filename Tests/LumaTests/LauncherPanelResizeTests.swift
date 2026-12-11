@@ -225,6 +225,16 @@ private final class LauncherPanelFixture {
             defaults: defaults,
             scheduler: InactiveCalendarReminderScheduler()
         )
+        let syncEngine = SyncEngine(
+            defaults: defaults,
+            calendar: calendarEvents,
+            weather: weather,
+            stocks: stocks,
+            twoFactor: twoFactor
+        )
+        let transferManager = TransferManager(defaults: defaults, macDeviceId: syncEngine.deviceId)
+        let syncServer = SyncServer(engine: syncEngine)
+        let syncSettings = SyncSettingsModel(engine: syncEngine, server: syncServer, registry: SyncDeviceRegistry(), defaults: defaults)
 
         let content = LauncherView(
             model: model,
@@ -238,6 +248,8 @@ private final class LauncherPanelFixture {
             translationSettings: translationSettings,
             twoFactor: twoFactor,
             calendarEvents: calendarEvents,
+            sync: syncSettings,
+            transfer: transferManager,
             pasteClipboardEntry: { _ in },
             arrangeWindow: { _ in },
             dismiss: {}

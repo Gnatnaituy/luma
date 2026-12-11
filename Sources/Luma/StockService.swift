@@ -740,6 +740,74 @@ struct SinaStockService {
     }
 }
 
+/// 同步 watchlist 记录（协议 §5 `stocks.watchlist`）的本地形态。
+struct StockWatchlistEntry: Equatable {
+    let symbol: String
+    let providerCode: String
+    let name: String
+    let marketName: String
+    let currency: String
+
+    /// 零值快照占位：`refreshAll` 之前界面显示 0.00，属预期过渡态。
+    func placeholderSnapshot() -> StockSnapshot {
+        StockSnapshot(
+            symbol: symbol,
+            providerCode: providerCode,
+            name: name.isEmpty ? symbol : name,
+            marketName: marketName,
+            currency: currency,
+            price: 0,
+            change: 0,
+            changePercent: 0,
+            previousClose: 0,
+            open: 0,
+            high: 0,
+            low: 0,
+            volume: 0,
+            quoteTime: "",
+            points: [],
+            fetchedAt: .distantPast
+        )
+    }
+}
+
+extension StockSnapshot {
+    /// 同步合并时，标的是否与合并结果一致（只比较同步字段，行情缓存不参与）。
+    func matchesWatchlistEntry(_ entry: StockWatchlistEntry) -> Bool {
+        symbol == entry.symbol
+            && providerCode == entry.providerCode
+            && name == entry.name
+            && marketName == entry.marketName
+            && currency == entry.currency
+    }
+
+    /// 应用合并赢家的元数据，同时保留本地行情缓存（价格、走势、基本面等不同步）。
+    func replacingWatchlistEntry(_ entry: StockWatchlistEntry) -> StockSnapshot {
+        StockSnapshot(
+            symbol: symbol,
+            providerCode: entry.providerCode,
+            name: entry.name,
+            marketName: entry.marketName,
+            currency: entry.currency,
+            price: price,
+            change: change,
+            changePercent: changePercent,
+            previousClose: previousClose,
+            open: open,
+            high: high,
+            low: low,
+            volume: volume,
+            quoteTime: quoteTime,
+            points: points,
+            fetchedAt: fetchedAt,
+            totalMarketValue: totalMarketValue,
+            circulatingMarketValue: circulatingMarketValue,
+            priceEarningsRatio: priceEarningsRatio,
+            industry: industry
+        )
+    }
+}
+
 @MainActor
 final class StockStore: ObservableObject {
     @Published private(set) var records: [StockSnapshot] = []
@@ -884,6 +952,36 @@ final class StockStore: ObservableObject {
         guard colorTheme != theme else { return }
         colorTheme = theme
         defaults.set(theme.rawValue, forKey: colorThemeKey)
+    }
+
+    /// 同步引擎专用：让自选列表与合并结果一致（协议 §6 应用路径）。
+    /// 已有标的会应用合并赢家的元数据（名称等），同时保留本地缓存行情（行情数据不同步）；
+    /// 新标的落零值快照占位，由 `refreshAll` 拉取真实行情。返回是否发生了变化。
+    @discardableResult
+    func ensureWatchlist(_ entries: [StockWatchlistEntry]) -> Bool {
+        var changed = false
+        let incoming = Dictionary(uniqueKeysWithValues: entries.map { ($0.symbol, $0) })
+        for index in records.indices {
+            guard let entry = incoming[records[index].symbol],
+                  !records[index].matchesWatchlistEntry(entry) else { continue }
+            records[index] = records[index].replacingWatchlistEntry(entry)
+            changed = true
+        }
+        for entry in entries where !records.contains(where: { $0.symbol == entry.symbol }) {
+            records.append(entry.placeholderSnapshot())
+            changed = true
+        }
+        let keep = Set(entries.map(\.symbol))
+        if records.contains(where: { !keep.contains($0.symbol) }) {
+            records.removeAll { !keep.contains($0.symbol) }
+            if let selected = selectedSymbol, !keep.contains(selected) {
+                selectedSymbol = records.first?.symbol
+                chartPoints = []
+            }
+            changed = true
+        }
+        if changed { save() }
+        return changed
     }
 
     func setDataSource(_ source: StockDataSource) {

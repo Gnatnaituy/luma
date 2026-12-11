@@ -114,7 +114,11 @@ enum SettingsBackup {
         "luma.twofactor.accounts.v1", "luma.twofactor.auto-dismiss.v1", "luma.twofactor.highlight-expiring.v1",
         "luma.twofactor.hides-codes.v1",
         "luma.ai.providers.v1", "luma.ai.selected-provider.v1",
-        "luma.translation.backend.v1", "luma.translation.provider.v1", "luma.translation.model.v1"
+        "luma.translation.backend.v1", "luma.translation.provider.v1", "luma.translation.model.v1",
+        // 局域网同步：只带走开关状态，配对密钥与设备表在钥匙串里、从不导出。
+        "luma.sync.enabled.v1", "luma.sync.twofactor-secrets.v1",
+        // 文件传输：同样只带走接收开关；记录与端点缓存不导出。
+        "luma.transfer.receive-enabled.v1"
     ]
 
     static func export(defaults: UserDefaults = .standard) throws -> Data {
