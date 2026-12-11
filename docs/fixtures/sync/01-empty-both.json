@@ -1,0 +1,6 @@
+{
+  "name": "empty-both",
+  "local": { "protocol": 1, "deviceId": "aaaaaaaa-0000-0000-0000-000000000001", "deviceName": "MacBook", "platform": "macos", "appVersion": "1.0", "syncedAt": 1000000.0, "datasets": {} },
+  "remote": { "protocol": 1, "deviceId": "bbbbbbbb-0000-0000-0000-000000000002", "deviceName": "Pixel", "platform": "android", "appVersion": "1.0", "syncedAt": 1000000.0, "datasets": {} },
+  "merged": { "protocol": 1, "deviceId": "aaaaaaaa-0000-0000-0000-000000000001", "deviceName": "MacBook", "platform": "macos", "appVersion": "1.0", "syncedAt": 1000000.0, "datasets": {} }
+}

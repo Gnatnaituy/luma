@@ -1,0 +1,30 @@
+{
+  "name": "clock-skew",
+  "local": {
+    "protocol": 1, "deviceId": "aaaaaaaa-0000-0000-0000-000000000001", "deviceName": "MacBook", "platform": "macos", "appVersion": "1.0", "syncedAt": 10000000.0,
+    "datasets": {
+      "calendar.events": { "records": [
+        { "id": "e1", "deviceId": "aaaaaaaa-0000-0000-0000-000000000001", "updatedAt": 900.0, "deletedAt": null,
+          "payload": { "title": "Mac本地版本", "date": 1500120000.0, "reminderLead": null, "createdAt": 800.0 } }
+      ] }
+    }
+  },
+  "remote": {
+    "protocol": 1, "deviceId": "bbbbbbbb-0000-0000-0000-000000000002", "deviceName": "Pixel", "platform": "android", "appVersion": "1.0", "syncedAt": 10000000.0,
+    "datasets": {
+      "calendar.events": { "records": [
+        { "id": "e1", "deviceId": "bbbbbbbb-0000-0000-0000-000000000002", "updatedAt": 500.0, "deletedAt": null,
+          "payload": { "title": "手机时钟慢", "date": 1500120000.0, "reminderLead": 60, "createdAt": 800.0 } }
+      ] }
+    }
+  },
+  "merged": {
+    "protocol": 1, "deviceId": "aaaaaaaa-0000-0000-0000-000000000001", "deviceName": "MacBook", "platform": "macos", "appVersion": "1.0", "syncedAt": 10000000.0,
+    "datasets": {
+      "calendar.events": { "records": [
+        { "id": "e1", "deviceId": "aaaaaaaa-0000-0000-0000-000000000001", "updatedAt": 900.0, "deletedAt": null,
+          "payload": { "title": "Mac本地版本", "date": 1500120000.0, "reminderLead": null, "createdAt": 800.0 } }
+      ] }
+    }
+  }
+}

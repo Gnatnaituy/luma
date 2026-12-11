@@ -1,0 +1,42 @@
+{
+  "name": "singleton-preferences",
+  "local": {
+    "protocol": 1, "deviceId": "aaaaaaaa-0000-0000-0000-000000000001", "deviceName": "MacBook", "platform": "macos", "appVersion": "1.0", "syncedAt": 9000000.0,
+    "datasets": {
+      "weather.dataSource": { "records": [
+        { "id": "default", "deviceId": "aaaaaaaa-0000-0000-0000-000000000001", "updatedAt": 1000.0, "deletedAt": null,
+          "payload": { "value": "automatic" } }
+      ] },
+      "stocks.colorTheme": { "records": [
+        { "id": "default", "deviceId": "aaaaaaaa-0000-0000-0000-000000000001", "updatedAt": 1500.0, "deletedAt": null,
+          "payload": { "value": "greenUpRedDown" } }
+      ] }
+    }
+  },
+  "remote": {
+    "protocol": 1, "deviceId": "bbbbbbbb-0000-0000-0000-000000000002", "deviceName": "Pixel", "platform": "android", "appVersion": "1.0", "syncedAt": 9000000.0,
+    "datasets": {
+      "weather.dataSource": { "records": [
+        { "id": "default", "deviceId": "bbbbbbbb-0000-0000-0000-000000000002", "updatedAt": 2500.0, "deletedAt": null,
+          "payload": { "value": "openMeteo" } }
+      ] },
+      "stocks.colorTheme": { "records": [
+        { "id": "default", "deviceId": "bbbbbbbb-0000-0000-0000-000000000002", "updatedAt": 1500.0, "deletedAt": null,
+          "payload": { "value": "redUpGreenDown" } }
+      ] }
+    }
+  },
+  "merged": {
+    "protocol": 1, "deviceId": "aaaaaaaa-0000-0000-0000-000000000001", "deviceName": "MacBook", "platform": "macos", "appVersion": "1.0", "syncedAt": 9000000.0,
+    "datasets": {
+      "weather.dataSource": { "records": [
+        { "id": "default", "deviceId": "bbbbbbbb-0000-0000-0000-000000000002", "updatedAt": 2500.0, "deletedAt": null,
+          "payload": { "value": "openMeteo" } }
+      ] },
+      "stocks.colorTheme": { "records": [
+        { "id": "default", "deviceId": "bbbbbbbb-0000-0000-0000-000000000002", "updatedAt": 1500.0, "deletedAt": null,
+          "payload": { "value": "redUpGreenDown" } }
+      ] }
+    }
+  }
+}

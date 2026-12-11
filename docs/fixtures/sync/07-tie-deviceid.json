@@ -1,0 +1,30 @@
+{
+  "name": "tie-deviceid",
+  "local": {
+    "protocol": 1, "deviceId": "aaaaaaaa-0000-0000-0000-000000000001", "deviceName": "MacBook", "platform": "macos", "appVersion": "1.0", "syncedAt": 7000000.0,
+    "datasets": {
+      "stocks.watchlist": { "records": [
+        { "id": "600519.SS", "deviceId": "aaaaaaaa-0000-0000-0000-000000000001", "updatedAt": 1500.0, "deletedAt": null,
+          "payload": { "providerCode": "sh600519", "name": "贵州茅台", "marketName": "上海", "currency": "CNY" } }
+      ] }
+    }
+  },
+  "remote": {
+    "protocol": 1, "deviceId": "bbbbbbbb-0000-0000-0000-000000000002", "deviceName": "Pixel", "platform": "android", "appVersion": "1.0", "syncedAt": 7000000.0,
+    "datasets": {
+      "stocks.watchlist": { "records": [
+        { "id": "600519.SS", "deviceId": "bbbbbbbb-0000-0000-0000-000000000002", "updatedAt": 1500.0, "deletedAt": null,
+          "payload": { "providerCode": "sh600519", "name": "贵州茅台A", "marketName": "上海", "currency": "CNY" } }
+      ] }
+    }
+  },
+  "merged": {
+    "protocol": 1, "deviceId": "aaaaaaaa-0000-0000-0000-000000000001", "deviceName": "MacBook", "platform": "macos", "appVersion": "1.0", "syncedAt": 7000000.0,
+    "datasets": {
+      "stocks.watchlist": { "records": [
+        { "id": "600519.SS", "deviceId": "bbbbbbbb-0000-0000-0000-000000000002", "updatedAt": 1500.0, "deletedAt": null,
+          "payload": { "providerCode": "sh600519", "name": "贵州茅台A", "marketName": "上海", "currency": "CNY" } }
+      ] }
+    }
+  }
+}

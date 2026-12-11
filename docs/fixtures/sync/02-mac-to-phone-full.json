@@ -1,0 +1,90 @@
+{
+  "name": "mac-to-phone-full",
+  "local": {
+    "protocol": 1, "deviceId": "aaaaaaaa-0000-0000-0000-000000000001", "deviceName": "MacBook", "platform": "macos", "appVersion": "1.0", "syncedAt": 2000000.0,
+    "datasets": {
+      "calendar.events": { "records": [
+        { "id": "e1111111-1111-1111-1111-111111111111", "deviceId": "aaaaaaaa-0000-0000-0000-000000000001", "updatedAt": 1500000.0, "deletedAt": null,
+          "payload": { "title": "牙医", "date": 1500120000.0, "reminderLead": 15, "createdAt": 1500000.0 } }
+      ] },
+      "weather.locations": { "records": [
+        { "id": "2038342", "deviceId": "aaaaaaaa-0000-0000-0000-000000000001", "updatedAt": 1500000.0, "deletedAt": null,
+          "payload": { "name": "上海", "admin1": "Shanghai", "country": "China", "latitude": 31.2304, "longitude": 121.4737, "timezone": "Asia/Shanghai" } }
+      ] },
+      "weather.dataSource": { "records": [
+        { "id": "default", "deviceId": "aaaaaaaa-0000-0000-0000-000000000001", "updatedAt": 1500000.0, "deletedAt": null,
+          "payload": { "value": "automatic" } }
+      ] },
+      "stocks.watchlist": { "records": [
+        { "id": "0700.HK", "deviceId": "aaaaaaaa-0000-0000-0000-000000000001", "updatedAt": 1500000.0, "deletedAt": null,
+          "payload": { "providerCode": "hk00700", "name": "腾讯控股", "marketName": "香港", "currency": "HKD" } }
+      ] },
+      "stocks.colorTheme": { "records": [
+        { "id": "default", "deviceId": "aaaaaaaa-0000-0000-0000-000000000001", "updatedAt": 1500000.0, "deletedAt": null,
+          "payload": { "value": "greenUpRedDown" } }
+      ] },
+      "stocks.dataSource": { "records": [
+        { "id": "default", "deviceId": "aaaaaaaa-0000-0000-0000-000000000001", "updatedAt": 1500000.0, "deletedAt": null,
+          "payload": { "value": "automatic" } }
+      ] },
+      "twofactor.accounts": { "records": [
+        { "id": "a1111111-1111-1111-1111-111111111111", "deviceId": "aaaaaaaa-0000-0000-0000-000000000001", "updatedAt": 1500000.0, "deletedAt": null,
+          "payload": { "issuer": "GitHub", "name": "dev@example.com", "algorithm": "sha1", "digits": 6, "period": 30, "createdAt": 1500000.0 } }
+      ] },
+      "twofactor.secrets": { "records": [
+        { "id": "a1111111-1111-1111-1111-111111111111", "deviceId": "aaaaaaaa-0000-0000-0000-000000000001", "updatedAt": 1500000.0, "deletedAt": null,
+          "payload": { "secret": "JBSWY3DPEHPK3PXP" } }
+      ] }
+    }
+  },
+  "remote": {
+    "protocol": 1, "deviceId": "bbbbbbbb-0000-0000-0000-000000000002", "deviceName": "Pixel", "platform": "android", "appVersion": "1.0", "syncedAt": 2000000.0,
+    "datasets": {
+      "calendar.events": { "records": [] },
+      "weather.locations": { "records": [] },
+      "weather.dataSource": { "records": [] },
+      "stocks.watchlist": { "records": [] },
+      "stocks.colorTheme": { "records": [] },
+      "stocks.dataSource": { "records": [] },
+      "twofactor.accounts": { "records": [] },
+      "twofactor.secrets": { "records": [] }
+    }
+  },
+  "merged": {
+    "protocol": 1, "deviceId": "aaaaaaaa-0000-0000-0000-000000000001", "deviceName": "MacBook", "platform": "macos", "appVersion": "1.0", "syncedAt": 2000000.0,
+    "datasets": {
+      "calendar.events": { "records": [
+        { "id": "e1111111-1111-1111-1111-111111111111", "deviceId": "aaaaaaaa-0000-0000-0000-000000000001", "updatedAt": 1500000.0, "deletedAt": null,
+          "payload": { "title": "牙医", "date": 1500120000.0, "reminderLead": 15, "createdAt": 1500000.0 } }
+      ] },
+      "weather.locations": { "records": [
+        { "id": "2038342", "deviceId": "aaaaaaaa-0000-0000-0000-000000000001", "updatedAt": 1500000.0, "deletedAt": null,
+          "payload": { "name": "上海", "admin1": "Shanghai", "country": "China", "latitude": 31.2304, "longitude": 121.4737, "timezone": "Asia/Shanghai" } }
+      ] },
+      "weather.dataSource": { "records": [
+        { "id": "default", "deviceId": "aaaaaaaa-0000-0000-0000-000000000001", "updatedAt": 1500000.0, "deletedAt": null,
+          "payload": { "value": "automatic" } }
+      ] },
+      "stocks.watchlist": { "records": [
+        { "id": "0700.HK", "deviceId": "aaaaaaaa-0000-0000-0000-000000000001", "updatedAt": 1500000.0, "deletedAt": null,
+          "payload": { "providerCode": "hk00700", "name": "腾讯控股", "marketName": "香港", "currency": "HKD" } }
+      ] },
+      "stocks.colorTheme": { "records": [
+        { "id": "default", "deviceId": "aaaaaaaa-0000-0000-0000-000000000001", "updatedAt": 1500000.0, "deletedAt": null,
+          "payload": { "value": "greenUpRedDown" } }
+      ] },
+      "stocks.dataSource": { "records": [
+        { "id": "default", "deviceId": "aaaaaaaa-0000-0000-0000-000000000001", "updatedAt": 1500000.0, "deletedAt": null,
+          "payload": { "value": "automatic" } }
+      ] },
+      "twofactor.accounts": { "records": [
+        { "id": "a1111111-1111-1111-1111-111111111111", "deviceId": "aaaaaaaa-0000-0000-0000-000000000001", "updatedAt": 1500000.0, "deletedAt": null,
+          "payload": { "issuer": "GitHub", "name": "dev@example.com", "algorithm": "sha1", "digits": 6, "period": 30, "createdAt": 1500000.0 } }
+      ] },
+      "twofactor.secrets": { "records": [
+        { "id": "a1111111-1111-1111-1111-111111111111", "deviceId": "aaaaaaaa-0000-0000-0000-000000000001", "updatedAt": 1500000.0, "deletedAt": null,
+          "payload": { "secret": "JBSWY3DPEHPK3PXP" } }
+      ] }
+    }
+  }
+}

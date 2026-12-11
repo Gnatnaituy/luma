@@ -1,0 +1,40 @@
+{
+  "name": "phone-to-mac-partial",
+  "local": {
+    "protocol": 1, "deviceId": "aaaaaaaa-0000-0000-0000-000000000001", "deviceName": "MacBook", "platform": "macos", "appVersion": "1.0", "syncedAt": 3000000.0,
+    "datasets": {
+      "calendar.events": { "records": [
+        { "id": "e1111111-1111-1111-1111-111111111111", "deviceId": "aaaaaaaa-0000-0000-0000-000000000001", "updatedAt": 2500000.0, "deletedAt": null,
+          "payload": { "title": "原有事件", "date": 2500120000.0, "reminderLead": null, "createdAt": 2500000.0 } }
+      ] }
+    }
+  },
+  "remote": {
+    "protocol": 1, "deviceId": "bbbbbbbb-0000-0000-0000-000000000002", "deviceName": "Pixel", "platform": "android", "appVersion": "1.0", "syncedAt": 3000000.0,
+    "datasets": {
+      "calendar.events": { "records": [
+        { "id": "e2222222-2222-2222-2222-222222222222", "deviceId": "bbbbbbbb-0000-0000-0000-000000000002", "updatedAt": 2600000.0, "deletedAt": null,
+          "payload": { "title": "手机新增", "date": 2600120000.0, "reminderLead": 30, "createdAt": 2600000.0 } }
+      ] },
+      "weather.locations": { "records": [
+        { "id": "1816670", "deviceId": "bbbbbbbb-0000-0000-0000-000000000002", "updatedAt": 2600000.0, "deletedAt": null,
+          "payload": { "name": "北京", "admin1": "Beijing", "country": "China", "latitude": 39.9042, "longitude": 116.4074, "timezone": "Asia/Shanghai" } }
+      ] }
+    }
+  },
+  "merged": {
+    "protocol": 1, "deviceId": "aaaaaaaa-0000-0000-0000-000000000001", "deviceName": "MacBook", "platform": "macos", "appVersion": "1.0", "syncedAt": 3000000.0,
+    "datasets": {
+      "calendar.events": { "records": [
+        { "id": "e1111111-1111-1111-1111-111111111111", "deviceId": "aaaaaaaa-0000-0000-0000-000000000001", "updatedAt": 2500000.0, "deletedAt": null,
+          "payload": { "title": "原有事件", "date": 2500120000.0, "reminderLead": null, "createdAt": 2500000.0 } },
+        { "id": "e2222222-2222-2222-2222-222222222222", "deviceId": "bbbbbbbb-0000-0000-0000-000000000002", "updatedAt": 2600000.0, "deletedAt": null,
+          "payload": { "title": "手机新增", "date": 2600120000.0, "reminderLead": 30, "createdAt": 2600000.0 } }
+      ] },
+      "weather.locations": { "records": [
+        { "id": "1816670", "deviceId": "bbbbbbbb-0000-0000-0000-000000000002", "updatedAt": 2600000.0, "deletedAt": null,
+          "payload": { "name": "北京", "admin1": "Beijing", "country": "China", "latitude": 39.9042, "longitude": 116.4074, "timezone": "Asia/Shanghai" } }
+      ] }
+    }
+  }
+}

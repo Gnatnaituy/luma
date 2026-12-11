@@ -1,0 +1,133 @@
+{
+  "name": "mixed-delete-and-unknown-dataset",
+  "local": {
+    "protocol": 1,
+    "deviceId": "bbbbbbbb-0000-0000-0000-000000000002",
+    "deviceName": "Pixel",
+    "platform": "android",
+    "appVersion": "1.0",
+    "syncedAt": 11000000.0,
+    "datasets": {
+      "calendar.events": {
+        "records": [
+          {
+            "id": "e1",
+            "deviceId": "bbbbbbbb-0000-0000-0000-000000000002",
+            "updatedAt": 10999500.0,
+            "deletedAt": 10999500.0,
+            "payload": {}
+          },
+          {
+            "id": "e2",
+            "deviceId": "aaaaaaaa-0000-0000-0000-000000000001",
+            "updatedAt": 10900000.0,
+            "deletedAt": null,
+            "payload": {
+              "title": "共同事件",
+              "date": 1500120000.0,
+              "reminderLead": null,
+              "createdAt": 1000.0
+            }
+          }
+        ]
+      },
+      "future.unknownDataset": {
+        "records": [
+          {
+            "id": "x1",
+            "deviceId": "bbbbbbbb-0000-0000-0000-000000000002",
+            "updatedAt": 10999000.0,
+            "deletedAt": null,
+            "payload": {
+              "anything": "保留未知数据集"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "remote": {
+    "protocol": 1,
+    "deviceId": "aaaaaaaa-0000-0000-0000-000000000001",
+    "deviceName": "MacBook",
+    "platform": "macos",
+    "appVersion": "1.0",
+    "syncedAt": 11000000.0,
+    "datasets": {
+      "calendar.events": {
+        "records": [
+          {
+            "id": "e1",
+            "deviceId": "aaaaaaaa-0000-0000-0000-000000000001",
+            "updatedAt": 10998000.0,
+            "deletedAt": null,
+            "payload": {
+              "title": "被删事件",
+              "date": 1500120000.0,
+              "reminderLead": 15,
+              "createdAt": 998000.0
+            }
+          },
+          {
+            "id": "e2",
+            "deviceId": "aaaaaaaa-0000-0000-0000-000000000001",
+            "updatedAt": 10900000.0,
+            "deletedAt": null,
+            "payload": {
+              "title": "共同事件",
+              "date": 1500120000.0,
+              "reminderLead": null,
+              "createdAt": 1000.0
+            }
+          }
+        ]
+      }
+    }
+  },
+  "merged": {
+    "protocol": 1,
+    "deviceId": "bbbbbbbb-0000-0000-0000-000000000002",
+    "deviceName": "Pixel",
+    "platform": "android",
+    "appVersion": "1.0",
+    "syncedAt": 11000000.0,
+    "datasets": {
+      "calendar.events": {
+        "records": [
+          {
+            "id": "e1",
+            "deviceId": "bbbbbbbb-0000-0000-0000-000000000002",
+            "updatedAt": 10999500.0,
+            "deletedAt": 10999500.0,
+            "payload": {}
+          },
+          {
+            "id": "e2",
+            "deviceId": "aaaaaaaa-0000-0000-0000-000000000001",
+            "updatedAt": 10900000.0,
+            "deletedAt": null,
+            "payload": {
+              "title": "共同事件",
+              "date": 1500120000.0,
+              "reminderLead": null,
+              "createdAt": 1000.0
+            }
+          }
+        ]
+      },
+      "future.unknownDataset": {
+        "records": [
+          {
+            "id": "x1",
+            "deviceId": "bbbbbbbb-0000-0000-0000-000000000002",
+            "updatedAt": 10999000.0,
+            "deletedAt": null,
+            "payload": {
+              "anything": "保留未知数据集"
+            }
+          }
+        ]
+      }
+    }
+  }
+}

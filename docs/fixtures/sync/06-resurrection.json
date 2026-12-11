@@ -1,0 +1,80 @@
+{
+  "name": "resurrection",
+  "local": {
+    "protocol": 1,
+    "deviceId": "aaaaaaaa-0000-0000-0000-000000000001",
+    "deviceName": "MacBook",
+    "platform": "macos",
+    "appVersion": "1.0",
+    "syncedAt": 6000000.0,
+    "datasets": {
+      "twofactor.accounts": {
+        "records": [
+          {
+            "id": "a1",
+            "deviceId": "aaaaaaaa-0000-0000-0000-000000000001",
+            "updatedAt": 4998000.0,
+            "deletedAt": 4998000.0,
+            "payload": {}
+          }
+        ]
+      }
+    }
+  },
+  "remote": {
+    "protocol": 1,
+    "deviceId": "bbbbbbbb-0000-0000-0000-000000000002",
+    "deviceName": "Pixel",
+    "platform": "android",
+    "appVersion": "1.0",
+    "syncedAt": 6000000.0,
+    "datasets": {
+      "twofactor.accounts": {
+        "records": [
+          {
+            "id": "a1",
+            "deviceId": "bbbbbbbb-0000-0000-0000-000000000002",
+            "updatedAt": 4999000.0,
+            "deletedAt": null,
+            "payload": {
+              "issuer": "GitHub",
+              "name": "dev@example.com",
+              "algorithm": "sha256",
+              "digits": 6,
+              "period": 30,
+              "createdAt": 4999000.0
+            }
+          }
+        ]
+      }
+    }
+  },
+  "merged": {
+    "protocol": 1,
+    "deviceId": "aaaaaaaa-0000-0000-0000-000000000001",
+    "deviceName": "MacBook",
+    "platform": "macos",
+    "appVersion": "1.0",
+    "syncedAt": 6000000.0,
+    "datasets": {
+      "twofactor.accounts": {
+        "records": [
+          {
+            "id": "a1",
+            "deviceId": "bbbbbbbb-0000-0000-0000-000000000002",
+            "updatedAt": 4999000.0,
+            "deletedAt": null,
+            "payload": {
+              "issuer": "GitHub",
+              "name": "dev@example.com",
+              "algorithm": "sha256",
+              "digits": 6,
+              "period": 30,
+              "createdAt": 4999000.0
+            }
+          }
+        ]
+      }
+    }
+  }
+}

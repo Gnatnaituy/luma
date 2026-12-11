@@ -1,0 +1,71 @@
+{
+  "name": "tombstone-wins",
+  "local": {
+    "protocol": 1,
+    "deviceId": "bbbbbbbb-0000-0000-0000-000000000002",
+    "deviceName": "Pixel",
+    "platform": "android",
+    "appVersion": "1.0",
+    "syncedAt": 5000000.0,
+    "datasets": {
+      "calendar.events": {
+        "records": [
+          {
+            "id": "e1",
+            "deviceId": "bbbbbbbb-0000-0000-0000-000000000002",
+            "updatedAt": 4999000.0,
+            "deletedAt": 4999000.0,
+            "payload": {}
+          }
+        ]
+      }
+    }
+  },
+  "remote": {
+    "protocol": 1,
+    "deviceId": "aaaaaaaa-0000-0000-0000-000000000001",
+    "deviceName": "MacBook",
+    "platform": "macos",
+    "appVersion": "1.0",
+    "syncedAt": 5000000.0,
+    "datasets": {
+      "calendar.events": {
+        "records": [
+          {
+            "id": "e1",
+            "deviceId": "aaaaaaaa-0000-0000-0000-000000000001",
+            "updatedAt": 998000.0,
+            "deletedAt": null,
+            "payload": {
+              "title": "旧事件",
+              "date": 1500120000.0,
+              "reminderLead": null,
+              "createdAt": 997000.0
+            }
+          }
+        ]
+      }
+    }
+  },
+  "merged": {
+    "protocol": 1,
+    "deviceId": "bbbbbbbb-0000-0000-0000-000000000002",
+    "deviceName": "Pixel",
+    "platform": "android",
+    "appVersion": "1.0",
+    "syncedAt": 5000000.0,
+    "datasets": {
+      "calendar.events": {
+        "records": [
+          {
+            "id": "e1",
+            "deviceId": "bbbbbbbb-0000-0000-0000-000000000002",
+            "updatedAt": 4999000.0,
+            "deletedAt": 4999000.0,
+            "payload": {}
+          }
+        ]
+      }
+    }
+  }
+}
