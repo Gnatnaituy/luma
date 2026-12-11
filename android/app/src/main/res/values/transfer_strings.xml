@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 文件传输功能模块（feature/transfer），默认中文；英文见 values-en。 -->
+    <string name="transfer_title">文件传输</string>
+    <string name="transfer_send_title">发送</string>
+    <string name="transfer_pick_files">选择文件</string>
+    <string name="transfer_send_text_button">发送文本</string>
+    <string name="transfer_text_placeholder">输入要发送的文本</string>
+    <string name="transfer_queue_done">已完成</string>
+    <string name="transfer_receive_title">接收</string>
+    <string name="transfer_receive_toggle">自动接收</string>
+    <string name="transfer_receive_hint">收到的文件保存在应用内的 received 目录，点击记录可用系统应用打开，或分享出去。</string>
+    <string name="transfer_records_title">传输记录</string>
+    <string name="transfer_records_empty">暂无传输记录</string>
+    <string name="transfer_unpaired_hint">还没有配对 Mac。先在「设置 → 局域网同步」完成配对，再回来互传文件与文本。</string>
+    <string name="transfer_direction_received">收到</string>
+    <string name="transfer_direction_sent">发送</string>
+    <string name="transfer_status_failed">失败</string>
+    <string name="transfer_file_missing">文件已不存在</string>
+    <string name="transfer_open_failed">没有可打开此文件的应用</string>
+    <string name="transfer_send_empty_text">没有可发送的文本</string>
+</resources>

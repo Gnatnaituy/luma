@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Calendar feature English strings (see values/calendar_strings.xml for Chinese). -->
+<resources>
+    <string name="calendar_title">Calendar</string>
+    <string name="calendar_subtitle">Solar · Lunar · Solar Terms · Holidays · Reminders</string>
+    <string name="calendar_today">Today</string>
+    <string name="calendar_previous_month">Previous Month</string>
+    <string name="calendar_next_month">Next Month</string>
+    <string name="calendar_date_details">Date Details</string>
+    <string name="calendar_lunar">Lunar</string>
+    <string name="calendar_solar_term">Solar Term</string>
+    <string name="calendar_festival">Festival</string>
+    <string name="calendar_work_schedule">Work Schedule</string>
+    <string name="calendar_no_special">No special designation</string>
+    <string name="calendar_events_header">Reminders</string>
+    <string name="calendar_add_event">Add Event</string>
+    <string name="calendar_new_event">New Event</string>
+    <string name="calendar_edit_event">Edit Event</string>
+    <string name="calendar_event_title_hint">Event Title</string>
+    <string name="calendar_event_time">Event Time</string>
+    <string name="calendar_reminder">Reminder</string>
+    <string name="calendar_no_reminder">No Reminder</string>
+    <string name="calendar_reminder_overdue">The reminder time has passed; no notification will be sent</string>
+    <string name="calendar_cancel">Cancel</string>
+    <string name="calendar_save">Save</string>
+    <string name="calendar_delete">Delete</string>
+    <string name="calendar_delete_event_title">Delete Event?</string>
+    <string name="calendar_delete_event_message">Delete “%1$s” (%2$s)? Its scheduled reminder will also be canceled.</string>
+    <string name="calendar_no_events">No events for this day</string>
+    <string name="calendar_legend_today">Today</string>
+    <string name="calendar_legend_event">Event</string>
+    <string name="calendar_legend_solar_term">Solar Term</string>
+    <string name="calendar_legend_holiday">Holiday</string>
+    <string name="calendar_legend_workday">Make-up Workday</string>
+</resources>

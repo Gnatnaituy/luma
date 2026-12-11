@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 应用图标背景：与 macOS 端 Luma 图标的深色底一致（#111112）。 -->
+<resources>
+    <color name="luma_launcher_background">#111112</color>
+</resources>

@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Stocks feature (feature/stocks; Chinese defaults live in values/) -->
+
+    <string name="stocks_title">Stocks</string>
+
+    <!-- List/actions -->
+    <string name="stocks_symbol_or_name">Symbol or Name</string>
+    <string name="stocks_action_add">Add</string>
+    <string name="stocks_action_refresh">Refresh</string>
+    <string name="stocks_action_refresh_all">Refresh All</string>
+    <string name="stocks_refreshing_all">Refreshing All</string>
+    <string name="stocks_action_remove">Remove</string>
+    <string name="stocks_action_back">Back</string>
+
+    <!-- Empty states -->
+    <string name="stocks_empty_title">Add a Stock</string>
+    <string name="stocks_empty_hint">Search by stock symbol or name</string>
+    <string name="stocks_detail_empty_title">No Market Records</string>
+    <string name="stocks_detail_empty_hint">Supports mainland China, Hong Kong, and U.S. symbols</string>
+
+    <!-- Periods -->
+    <string name="stocks_period_intraday">Intraday</string>
+    <string name="stocks_period_five_day">5 Days</string>
+    <string name="stocks_period_daily">Daily</string>
+    <string name="stocks_period_weekly">Weekly</string>
+    <string name="stocks_period_monthly">Monthly</string>
+
+    <!-- Chart -->
+    <string name="stocks_chart_title">%1$s Chart</string>
+    <string name="stocks_chart_points">%1$d points</string>
+    <string name="stocks_chart_period_change">Period %1$s</string>
+    <string name="stocks_chart_low_high">Low %1$s  ·  High %2$s</string>
+    <string name="stocks_chart_no_data">No Chart Data</string>
+
+    <!-- Day range -->
+    <string name="stocks_day_range_title">Day Range Position</string>
+    <string name="stocks_day_range_low">Low %1$s</string>
+    <string name="stocks_day_range_current">Current %1$s</string>
+    <string name="stocks_day_range_high">High %1$s</string>
+
+    <!-- Metrics -->
+    <string name="stocks_metric_open">Open</string>
+    <string name="stocks_metric_high">High</string>
+    <string name="stocks_metric_low">Low</string>
+    <string name="stocks_metric_prev_close">Prev. Close</string>
+    <string name="stocks_metric_volume">Volume</string>
+    <string name="stocks_metric_amplitude">Amplitude</string>
+    <string name="stocks_metric_open_change">Open Change</string>
+    <string name="stocks_metric_period_change">Period Change</string>
+    <string name="stocks_metric_market_cap">Market Cap</string>
+    <string name="stocks_metric_float_cap">Float Cap</string>
+    <string name="stocks_metric_pe">P/E</string>
+    <string name="stocks_metric_industry">Industry</string>
+
+    <!-- Detail footer -->
+    <string name="stocks_quote_time">Quote time %1$s</string>
+    <string name="stocks_quote_time_empty">Quote time —</string>
+    <string name="stocks_updated_at">Updated %1$s</string>
+    <string name="stocks_data_note">Market data is requested only when adding a stock or refreshing manually.</string>
+    <string name="stocks_refresh_partial">Refreshed %1$d/%2$d symbols; %3$d failed</string>
+
+    <!-- Preferences -->
+    <string name="stocks_theme_title">Up/Down Colors</string>
+    <string name="stocks_theme_green_up">Green Up, Red Down</string>
+    <string name="stocks_theme_red_up">Red Up, Green Down</string>
+    <string name="stocks_source_title">Market Data Source</string>
+    <string name="stocks_source_automatic">Automatic</string>
+    <string name="stocks_source_tencent">Tencent Finance</string>
+    <string name="stocks_source_eastmoney">East Money</string>
+    <string name="stocks_source_sina">Sina Finance</string>
+    <string name="stocks_source_automatic_hint">Automatically fail over between Tencent, East Money, and Sina</string>
+    <string name="stocks_source_tencent_hint">No key required. Supports mainland China, Hong Kong, and U.S. quotes with up to 30 days of chart data</string>
+    <string name="stocks_source_eastmoney_hint">No key required. Supports mainland China, Hong Kong, and U.S. quotes; chart data is best effort</string>
+    <string name="stocks_source_sina_hint">No key required. Supports mainland China, Hong Kong, and U.S. quotes</string>
+</resources>

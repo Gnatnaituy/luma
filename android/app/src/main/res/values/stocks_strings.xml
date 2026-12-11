@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 股票功能（feature/stocks；默认文案为中文，英文见 values-en/stocks_strings.xml） -->
+
+    <string name="stocks_title">股票</string>
+
+    <!-- 列表/操作 -->
+    <string name="stocks_symbol_or_name">代码或名称</string>
+    <string name="stocks_action_add">添加</string>
+    <string name="stocks_action_refresh">刷新</string>
+    <string name="stocks_action_refresh_all">全部刷新</string>
+    <string name="stocks_refreshing_all">正在全部刷新</string>
+    <string name="stocks_action_remove">移除记录</string>
+    <string name="stocks_action_back">返回</string>
+
+    <!-- 空态 -->
+    <string name="stocks_empty_title">添加股票</string>
+    <string name="stocks_empty_hint">输入股票代码或名称搜索</string>
+    <string name="stocks_detail_empty_title">还没有行情记录</string>
+    <string name="stocks_detail_empty_hint">支持 A 股、港股和美股代码</string>
+
+    <!-- 周期 -->
+    <string name="stocks_period_intraday">分时</string>
+    <string name="stocks_period_five_day">五日</string>
+    <string name="stocks_period_daily">日K</string>
+    <string name="stocks_period_weekly">周K</string>
+    <string name="stocks_period_monthly">月K</string>
+
+    <!-- 图表 -->
+    <string name="stocks_chart_title">%1$s走势</string>
+    <string name="stocks_chart_points">%1$d 个数据点</string>
+    <string name="stocks_chart_period_change">区间 %1$s</string>
+    <string name="stocks_chart_low_high">低 %1$s  ·  高 %2$s</string>
+    <string name="stocks_chart_no_data">暂无走势数据</string>
+
+    <!-- 日内区间 -->
+    <string name="stocks_day_range_title">日内位置</string>
+    <string name="stocks_day_range_low">最低 %1$s</string>
+    <string name="stocks_day_range_current">现价 %1$s</string>
+    <string name="stocks_day_range_high">最高 %1$s</string>
+
+    <!-- 指标 -->
+    <string name="stocks_metric_open">今开</string>
+    <string name="stocks_metric_high">最高</string>
+    <string name="stocks_metric_low">最低</string>
+    <string name="stocks_metric_prev_close">昨收</string>
+    <string name="stocks_metric_volume">成交量</string>
+    <string name="stocks_metric_amplitude">振幅</string>
+    <string name="stocks_metric_open_change">开盘涨跌</string>
+    <string name="stocks_metric_period_change">区间涨跌</string>
+    <string name="stocks_metric_market_cap">总值</string>
+    <string name="stocks_metric_float_cap">流值</string>
+    <string name="stocks_metric_pe">市盈</string>
+    <string name="stocks_metric_industry">行业</string>
+
+    <!-- 详情脚注 -->
+    <string name="stocks_quote_time">行情时间 %1$s</string>
+    <string name="stocks_quote_time_empty">行情时间 —</string>
+    <string name="stocks_updated_at">本地刷新 %1$s</string>
+    <string name="stocks_data_note">行情数据仅在新增股票或手动刷新时请求。</string>
+    <string name="stocks_refresh_partial">已刷新 %1$d/%2$d 个标的，%3$d 个失败</string>
+
+    <!-- 偏好 -->
+    <string name="stocks_theme_title">涨跌配色</string>
+    <string name="stocks_theme_green_up">绿涨红跌</string>
+    <string name="stocks_theme_red_up">红涨绿跌</string>
+    <string name="stocks_source_title">行情数据源</string>
+    <string name="stocks_source_automatic">自动</string>
+    <string name="stocks_source_tencent">腾讯财经</string>
+    <string name="stocks_source_eastmoney">东方财富</string>
+    <string name="stocks_source_sina">新浪财经</string>
+    <string name="stocks_source_automatic_hint">按腾讯、东方财富、新浪顺序自动切换故障数据源</string>
+    <string name="stocks_source_tencent_hint">免密钥，支持 A 股、港股、美股与近 30 日走势</string>
+    <string name="stocks_source_eastmoney_hint">免密钥，支持 A 股、港股、美股；走势数据尽力获取</string>
+    <string name="stocks_source_sina_hint">免密钥，支持 A 股、港股、美股实时报价</string>
+</resources>

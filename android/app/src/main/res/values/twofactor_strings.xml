@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 两步验证功能模块（feature/twofactor），默认中文；英文见 values-en。 -->
+    <string name="twofactor_title">两步验证</string>
+    <string name="twofactor_add">添加</string>
+    <string name="twofactor_edit">编辑</string>
+    <string name="twofactor_delete">删除</string>
+    <string name="twofactor_cancel">取消</string>
+    <string name="twofactor_copy_code">复制验证码</string>
+    <string name="twofactor_copied">已复制「%1$s」的验证码</string>
+    <string name="twofactor_copy_missing_secret">「%1$s」缺少密钥，请重新添加</string>
+    <string name="twofactor_remaining_hint">剩余 %1$d 秒</string>
+    <string name="twofactor_missing_secret_label">密钥缺失</string>
+    <string name="twofactor_missing_secret_count">%1$d 个账户缺少密钥</string>
+    <string name="twofactor_account_count">共 %1$d 个账户</string>
+    <string name="twofactor_hide_codes">隐藏验证码</string>
+    <string name="twofactor_show_codes">显示验证码</string>
+    <string name="twofactor_empty_title">还没有两步验证账户</string>
+    <string name="twofactor_empty_hint">扫描二维码，或手动输入密钥添加第一个账户</string>
+    <string name="twofactor_add_scan">扫描二维码</string>
+    <string name="twofactor_scan_qr">识别二维码</string>
+    <string name="twofactor_add_manual">手动添加</string>
+    <string name="twofactor_manual">手动输入</string>
+    <string name="twofactor_paste_link">粘贴链接</string>
+    <string name="twofactor_editor_add_title">添加账户</string>
+    <string name="twofactor_editor_edit_title">编辑账户</string>
+    <string name="twofactor_back">返回</string>
+    <string name="twofactor_save">保存</string>
+    <string name="twofactor_save_failed">保存失败，请重试</string>
+    <string name="twofactor_updated">已更新「%1$s」</string>
+    <string name="twofactor_delete_confirm">确认删除「%1$s」？</string>
+    <string name="twofactor_field_issuer">发行方</string>
+    <string name="twofactor_field_account">账户</string>
+    <string name="twofactor_field_secret">密钥（Base32）</string>
+    <string name="twofactor_field_algorithm">算法</string>
+    <string name="twofactor_field_digits">位数</string>
+    <string name="twofactor_field_period">刷新周期</string>
+    <string name="twofactor_period_seconds">%1$d 秒</string>
+    <string name="twofactor_link_hint">粘贴 otpauth:// 链接，或直接粘贴含链接的整段文字。</string>
+    <string name="twofactor_link_placeholder">otpauth://totp/GitHub:alice?secret=…&amp;issuer=GitHub</string>
+    <string name="twofactor_secret_placeholder">JBSWY3DPEHPK3PXP</string>
+    <string name="twofactor_scan_hint">将二维码对准取景框</string>
+    <string name="twofactor_scan_manual_entry">手动粘贴</string>
+    <string name="twofactor_scan_permission_hint">未获得相机权限，可粘贴 otpauth:// 链接添加账户</string>
+    <string name="twofactor_scan_manual_parse">解析</string>
+    <string name="twofactor_scan_camera_unavailable">相机不可用，可粘贴链接添加账户</string>
+</resources>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 局域网同步与文件传输走明文 HTTP（docs/sync-protocol.md §1）：
+     敏感内容全部在应用层 AES-256-GCM 加密（协议 §3），传输层无需 TLS。
+     Android 9+ 默认禁止明文流量，且 network-security-config 不支持按 CIDR
+     放行任意局域网 IP，因此对基础配置显式放行；运行时由 Pairing/SyncClient/
+     TransferServer 只接受回环与私有地址，公网 API 仍全部走 HTTPS。 -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

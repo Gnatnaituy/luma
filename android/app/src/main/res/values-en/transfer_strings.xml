@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- File transfer module (feature/transfer), English. -->
+    <string name="transfer_title">File Transfer</string>
+    <string name="transfer_send_title">Send</string>
+    <string name="transfer_pick_files">Choose Files</string>
+    <string name="transfer_send_text_button">Send Text</string>
+    <string name="transfer_text_placeholder">Text to send</string>
+    <string name="transfer_queue_done">Done</string>
+    <string name="transfer_receive_title">Receive</string>
+    <string name="transfer_receive_toggle">Receive automatically</string>
+    <string name="transfer_receive_hint">Received files are stored inside the app (received folder). Tap a record to open it with a system app, or share it out.</string>
+    <string name="transfer_records_title">History</string>
+    <string name="transfer_records_empty">No transfers yet</string>
+    <string name="transfer_unpaired_hint">No Mac paired yet. Pair it under “Settings → LAN Sync” first, then come back to send files and text both ways.</string>
+    <string name="transfer_direction_received">Received</string>
+    <string name="transfer_direction_sent">Sent</string>
+    <string name="transfer_status_failed">Failed</string>
+    <string name="transfer_file_missing">The file is no longer available</string>
+    <string name="transfer_open_failed">No app can open this file</string>
+    <string name="transfer_send_empty_text">Nothing to send</string>
+</resources>

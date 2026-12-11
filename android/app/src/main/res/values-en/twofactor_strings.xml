@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- feature/twofactor English strings. -->
+    <string name="twofactor_title">Two-Factor</string>
+    <string name="twofactor_add">Add</string>
+    <string name="twofactor_edit">Edit</string>
+    <string name="twofactor_delete">Delete</string>
+    <string name="twofactor_cancel">Cancel</string>
+    <string name="twofactor_copy_code">Copy Code</string>
+    <string name="twofactor_copied">Copied the code for \"%1$s\"</string>
+    <string name="twofactor_copy_missing_secret">\"%1$s\" is missing its secret. Add it again.</string>
+    <string name="twofactor_remaining_hint">%1$ds remaining</string>
+    <string name="twofactor_missing_secret_label">Missing secret</string>
+    <string name="twofactor_missing_secret_count">%1$d accounts are missing secrets</string>
+    <string name="twofactor_account_count">%1$d accounts</string>
+    <string name="twofactor_hide_codes">Hide Codes</string>
+    <string name="twofactor_show_codes">Show Codes</string>
+    <string name="twofactor_empty_title">No Two-Factor Accounts</string>
+    <string name="twofactor_empty_hint">Scan a QR code, or enter a secret manually to add the first account</string>
+    <string name="twofactor_add_scan">Scan QR Code</string>
+    <string name="twofactor_scan_qr">Scan QR Code</string>
+    <string name="twofactor_add_manual">Add Manually</string>
+    <string name="twofactor_manual">Manual</string>
+    <string name="twofactor_paste_link">Paste Link</string>
+    <string name="twofactor_editor_add_title">Add Account</string>
+    <string name="twofactor_editor_edit_title">Edit Account</string>
+    <string name="twofactor_back">Back</string>
+    <string name="twofactor_save">Save</string>
+    <string name="twofactor_save_failed">Saving failed. Try again.</string>
+    <string name="twofactor_updated">Updated \"%1$s\"</string>
+    <string name="twofactor_delete_confirm">Delete \"%1$s\"?</string>
+    <string name="twofactor_field_issuer">Issuer</string>
+    <string name="twofactor_field_account">Account</string>
+    <string name="twofactor_field_secret">Secret (Base32)</string>
+    <string name="twofactor_field_algorithm">Algorithm</string>
+    <string name="twofactor_field_digits">Digits</string>
+    <string name="twofactor_field_period">Refresh Period</string>
+    <string name="twofactor_period_seconds">%1$ds</string>
+    <string name="twofactor_link_hint">Paste an otpauth:// link, or any text that contains one.</string>
+    <string name="twofactor_link_placeholder">otpauth://totp/GitHub:alice?secret=…&amp;issuer=GitHub</string>
+    <string name="twofactor_secret_placeholder">JBSWY3DPEHPK3PXP</string>
+    <string name="twofactor_scan_hint">Center the QR code in the frame</string>
+    <string name="twofactor_scan_manual_entry">Paste Manually</string>
+    <string name="twofactor_scan_permission_hint">Camera permission was denied. You can paste an otpauth:// link instead</string>
+    <string name="twofactor_scan_manual_parse">Parse</string>
+    <string name="twofactor_scan_camera_unavailable">The camera is unavailable. Paste a link instead</string>
+</resources>
