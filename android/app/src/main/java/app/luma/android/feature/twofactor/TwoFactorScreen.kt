@@ -1,6 +1,7 @@
 package app.luma.android.feature.twofactor
 
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -15,6 +16,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -56,6 +60,23 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.luma.android.R
 import app.luma.android.core.ui.LumaCard
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import app.luma.android.core.ui.LumaTopAction
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.sp
+import app.luma.android.core.l10n.L10n
+import app.luma.android.core.ui.LumaEmptyState
+import app.luma.android.core.ui.LumaGroupCard
+import app.luma.android.core.ui.LumaIconTile
+import app.luma.android.core.ui.LumaLetterTile
+import app.luma.android.core.ui.LumaPalette
+import app.luma.android.core.ui.LumaPill
+import app.luma.android.core.ui.LumaTextField
+import kotlin.math.absoluteValue
 import kotlinx.coroutines.delay
 import kotlin.math.max
 
@@ -71,7 +92,11 @@ import kotlin.math.max
  * 只提供 @Composable，路由由整合代理挂载。
  */
 @Composable
-fun TwoFactorScreen(store: TwoFactorStore, prefs: TwoFactorPrefsStore) {
+fun TwoFactorScreen(
+    store: TwoFactorStore,
+    prefs: TwoFactorPrefsStore,
+    onNestedPageChange: (Boolean) -> Unit = {},
+) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
 
@@ -94,6 +119,11 @@ fun TwoFactorScreen(store: TwoFactorStore, prefs: TwoFactorPrefsStore) {
     var addMenuOpen by remember { mutableStateOf(false) }
     var pendingDeleteId by remember { mutableStateOf<String?>(null) }
 
+    BackHandler(enabled = page != TwoFactorPage.Accounts) {
+        page = TwoFactorPage.Accounts
+    }
+    LaunchedEffect(page) { onNestedPageChange(page != TwoFactorPage.Accounts) }
+
     fun copyAccount(account: TwoFactorAccount) {
         val code = store.code(account, now)
         if (code == null) {
@@ -114,122 +144,149 @@ fun TwoFactorScreen(store: TwoFactorStore, prefs: TwoFactorPrefsStore) {
 
     when (val current = page) {
         TwoFactorPage.Accounts -> {
-            Surface(modifier = Modifier.fillMaxSize(), color = androidx.compose.ui.graphics.Color.Transparent) {
-                Column(modifier = Modifier.fillMaxSize()) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Spacer(modifier = Modifier.weight(1f))
-                        TextButton(
-                            onClick = {
-                                prefs.hidesCodes = !hidesCodes
-                                revision++
-                            },
+            Surface(
+                modifier = Modifier.fillMaxSize(),
+                color = Color.Transparent,
+            ) {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 2.dp, bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    item {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             Text(
-                                text = stringResource(
-                                    if (hidesCodes) R.string.twofactor_show_codes else R.string.twofactor_hide_codes,
-                                ),
+                                text = if (missingSecretCount > 0) {
+                                    stringResource(
+                                        R.string.twofactor_missing_secret_count,
+                                        missingSecretCount,
+                                    )
+                                } else {
+                                    stringResource(R.string.twofactor_copy_hint)
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (missingSecretCount > 0) {
+                                    MaterialTheme.colorScheme.error
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                modifier = Modifier.weight(1f),
                             )
-                        }
-                        Box {
-                            TextButton(onClick = { addMenuOpen = true }) {
-                                Text(stringResource(R.string.twofactor_add))
-                            }
-                            DropdownMenu(
-                                expanded = addMenuOpen,
-                                onDismissRequest = { addMenuOpen = false },
-                            ) {
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.twofactor_add_scan)) },
-                                    onClick = {
-                                        addMenuOpen = false
-                                        page = TwoFactorPage.Scan
+                            LumaPill(
+                                text = stringResource(
+                                    if (hidesCodes) {
+                                        R.string.twofactor_show_codes
+                                    } else {
+                                        R.string.twofactor_hide_codes
                                     },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.twofactor_manual)) },
-                                    onClick = {
-                                        addMenuOpen = false
-                                        page = TwoFactorPage.Editor(
-                                            TwoFactorEditorSeed(mode = TwoFactorEditorMode.Manual),
+                                ),
+                                modifier = Modifier.clickable {
+                                    prefs.hidesCodes = !hidesCodes
+                                    revision++
+                                },
+                            )
+                            Box {
+                                Surface(
+                                    modifier = Modifier.size(44.dp),
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.primary,
+                                ) {
+                                    IconButton(
+                                        onClick = { addMenuOpen = true },
+                                        modifier = Modifier.size(44.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.Add,
+                                            contentDescription = stringResource(R.string.twofactor_add),
+                                            tint = Color.White,
+                                            modifier = Modifier.size(22.dp),
                                         )
-                                    },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.twofactor_paste_link)) },
-                                    onClick = {
-                                        addMenuOpen = false
-                                        page = TwoFactorPage.Editor(
-                                            TwoFactorEditorSeed(mode = TwoFactorEditorMode.Link),
-                                        )
-                                    },
-                                )
+                                    }
+                                }
+                                DropdownMenu(
+                                    expanded = addMenuOpen,
+                                    onDismissRequest = { addMenuOpen = false },
+                                ) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.twofactor_add_scan)) },
+                                        onClick = {
+                                            addMenuOpen = false
+                                            page = TwoFactorPage.Scan
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.twofactor_manual)) },
+                                        onClick = {
+                                            addMenuOpen = false
+                                            page = TwoFactorPage.Editor(
+                                                TwoFactorEditorSeed(mode = TwoFactorEditorMode.Manual),
+                                            )
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.twofactor_paste_link)) },
+                                        onClick = {
+                                            addMenuOpen = false
+                                            page = TwoFactorPage.Editor(
+                                                TwoFactorEditorSeed(mode = TwoFactorEditorMode.Link),
+                                            )
+                                        },
+                                    )
+                                }
                             }
                         }
                     }
 
                     if (accounts.isEmpty()) {
-                        EmptyState(
-                            onScan = { page = TwoFactorPage.Scan },
-                            onManual = {
-                                page = TwoFactorPage.Editor(
-                                    TwoFactorEditorSeed(mode = TwoFactorEditorMode.Manual),
-                                )
-                            },
-                        )
-                    } else {
-                        Text(
-                            text = stringResource(
-                                if (missingSecretCount > 0) {
-                                    R.string.twofactor_missing_secret_count
-                                } else {
-                                    R.string.twofactor_account_count
-                                },
-                                if (missingSecretCount > 0) missingSecretCount else accounts.size,
-                            ),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = if (missingSecretCount > 0) {
-                                MaterialTheme.colorScheme.error
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                        )
-                        LazyColumn(
-                            modifier = Modifier.weight(1f),
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            items(accounts, key = { it.id }) { account ->
-                                Box(modifier = Modifier.animateItem()) {
-                                LumaCard(contentPadding = 0.dp) {
-                                AccountRow(
-                                    account = account,
-                                    code = store.code(account, now),
-                                    remaining = store.remainingSeconds(account, now),
-                                    hidesCode = hidesCodes,
-                                    onCopy = { copyAccount(account) },
-                                    onEdit = {
+                        item {
+                            LumaCard(contentPadding = 4.dp) {
+                                EmptyState(
+                                    onScan = { page = TwoFactorPage.Scan },
+                                    onManual = {
                                         page = TwoFactorPage.Editor(
-                                            TwoFactorEditorSeed(
-                                                editingId = account.id,
-                                                mode = TwoFactorEditorMode.Manual,
-                                                issuer = account.issuer,
-                                                name = account.name,
-                                                secret = store.secret(account) ?: "",
-                                                algorithm = account.algorithm,
-                                                digits = account.digits,
-                                                period = account.period,
-                                            ),
+                                            TwoFactorEditorSeed(mode = TwoFactorEditorMode.Manual),
                                         )
                                     },
-                                    onDelete = { pendingDeleteId = account.id },
                                 )
-                                }
+                            }
+                        }
+                    } else {
+                        item {
+                            AccountsHero(
+                                accountCount = accounts.size,
+                                missingSecretCount = missingSecretCount,
+                            )
+                        }
+                        item {
+                            LumaGroupCard {
+                                accounts.forEachIndexed { index, account ->
+                                    AccountRow(
+                                        account = account,
+                                        code = store.code(account, now),
+                                        remaining = store.remainingSeconds(account, now),
+                                        hidesCode = hidesCodes,
+                                        showDivider = index != accounts.lastIndex,
+                                        onCopy = { copyAccount(account) },
+                                        onEdit = {
+                                            page = TwoFactorPage.Editor(
+                                                TwoFactorEditorSeed(
+                                                    editingId = account.id,
+                                                    mode = TwoFactorEditorMode.Manual,
+                                                    issuer = account.issuer,
+                                                    name = account.name,
+                                                    secret = store.secret(account) ?: "",
+                                                    algorithm = account.algorithm,
+                                                    digits = account.digits,
+                                                    period = account.period,
+                                                ),
+                                            )
+                                        },
+                                        onDelete = { pendingDeleteId = account.id },
+                                    )
                                 }
                             }
                         }
@@ -242,8 +299,16 @@ fun TwoFactorScreen(store: TwoFactorStore, prefs: TwoFactorPrefsStore) {
                 if (account != null) {
                     AlertDialog(
                         onDismissRequest = { pendingDeleteId = null },
+                        shape = MaterialTheme.shapes.extraLarge,
+                        containerColor = MaterialTheme.colorScheme.surface,
                         title = {
-                            Text(stringResource(R.string.twofactor_delete_confirm, account.title))
+                            Text(
+                                text = stringResource(
+                                    R.string.twofactor_delete_confirm,
+                                    account.title,
+                                ),
+                                style = MaterialTheme.typography.titleLarge,
+                            )
                         },
                         confirmButton = {
                             TextButton(
@@ -252,7 +317,12 @@ fun TwoFactorScreen(store: TwoFactorStore, prefs: TwoFactorPrefsStore) {
                                     pendingDeleteId = null
                                     revision++
                                 },
-                            ) { Text(stringResource(R.string.twofactor_delete)) }
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.twofactor_delete),
+                                    color = MaterialTheme.colorScheme.error,
+                                )
+                            }
                         },
                         dismissButton = {
                             TextButton(onClick = { pendingDeleteId = null }) {
@@ -296,34 +366,73 @@ fun TwoFactorScreen(store: TwoFactorStore, prefs: TwoFactorPrefsStore) {
 
 @Composable
 private fun EmptyState(onScan: () -> Unit, onManual: () -> Unit) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 32.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(
-            text = stringResource(R.string.twofactor_empty_title),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(
-            text = stringResource(R.string.twofactor_empty_hint),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(modifier = Modifier.height(20.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    LumaEmptyState(
+        icon = Icons.Filled.Lock,
+        iconColor = LumaPalette.Purple,
+        title = stringResource(R.string.twofactor_empty_title),
+        message = stringResource(R.string.twofactor_empty_hint),
+        actions = {
             Button(onClick = onScan) {
                 Text(stringResource(R.string.twofactor_add_scan))
             }
             OutlinedButton(onClick = onManual) {
                 Text(stringResource(R.string.twofactor_add_manual))
             }
+        },
+    )
+}
+
+/** 账户总数卡：与文件管理的「全部文件」大数字卡同一结构。 */
+@Composable
+private fun AccountsHero(accountCount: Int, missingSecretCount: Int) {
+    LumaCard(contentPadding = 20.dp) {
+        Row(verticalAlignment = Alignment.Top) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.twofactor_accounts_label),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(
+                        text = accountCount.toString(),
+                        style = MaterialTheme.typography.displaySmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    val unit = L10n.t(zh = "个", en = "")
+                    if (unit.isNotEmpty()) {
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Text(
+                            text = unit,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(bottom = 7.dp),
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = if (missingSecretCount > 0) {
+                        stringResource(R.string.twofactor_missing_secret_count, missingSecretCount)
+                    } else {
+                        stringResource(R.string.twofactor_refresh_hint)
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (missingSecretCount > 0) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    maxLines = 2,
+                )
+            }
+            LumaIconTile(
+                icon = Icons.Filled.Lock,
+                container = LumaPalette.Purple,
+                size = 52.dp,
+                iconSize = 25.dp,
+            )
         }
     }
 }
@@ -336,107 +445,121 @@ private fun AccountRow(
     code: String?,
     remaining: Int,
     hidesCode: Boolean,
+    showDivider: Boolean,
     onCopy: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
 ) {
     val expiring = remaining <= TwoFactorStore.EXPIRING_SECONDS
     val codeColor = if (expiring) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+    var menuOpen by remember { mutableStateOf(false) }
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(enabled = code != null, onClick = onCopy)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+    Column {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(enabled = code != null, onClick = onCopy)
+                .padding(start = 18.dp, end = 10.dp, top = 12.dp, bottom = 12.dp),
         ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
-                contentAlignment = Alignment.Center,
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                LumaLetterTile(
+                    letter = account.initial,
+                    container = issuerTileColor(account.issuer.ifBlank { account.name }),
+                )
+                Spacer(modifier = Modifier.width(14.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = account.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = if (account.subtitle.isEmpty()) {
+                            account.detailText
+                        } else {
+                            "${account.subtitle} · ${account.detailText}"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Box {
+                    IconButton(
+                        onClick = { menuOpen = true },
+                        modifier = Modifier.size(32.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.MoreVert,
+                            contentDescription = stringResource(R.string.twofactor_edit),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.twofactor_edit)) },
+                            onClick = {
+                                menuOpen = false
+                                onEdit()
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    text = stringResource(R.string.twofactor_delete),
+                                    color = MaterialTheme.colorScheme.error,
+                                )
+                            },
+                            onClick = {
+                                menuOpen = false
+                                onDelete()
+                            },
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.padding(start = 58.dp, end = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = account.initial,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = account.title,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = if (account.subtitle.isEmpty()) {
-                        account.detailText
-                    } else {
-                        "${account.subtitle} · ${account.detailText}"
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            var menuOpen by remember { mutableStateOf(false) }
-            Box {
-                IconButton(onClick = { menuOpen = true }) {
-                    Icon(
-                        imageVector = Icons.Filled.MoreVert,
-                        contentDescription = stringResource(R.string.twofactor_edit),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                if (code != null) {
+                    Text(
+                        text = TotpGenerator.display(code, hidesCode),
+                        fontSize = if (hidesCode) 19.sp else 24.sp,
+                        lineHeight = 28.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily.Monospace,
+                        letterSpacing = 1.sp,
+                        color = codeColor,
+                        modifier = Modifier.weight(1f),
+                    )
+                } else {
+                    Text(
+                        text = stringResource(R.string.twofactor_missing_secret_label),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.weight(1f),
                     )
                 }
-                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.twofactor_edit)) },
-                        onClick = {
-                            menuOpen = false
-                            onEdit()
-                        },
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.twofactor_delete)) },
-                        onClick = {
-                            menuOpen = false
-                            onDelete()
-                        },
-                    )
-                }
+                CountdownRing(remaining = remaining, period = account.period, expiring = expiring)
             }
         }
-
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            if (code != null) {
-                Text(
-                    text = TotpGenerator.display(code, hidesCode),
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontFamily = FontFamily.Monospace,
-                    color = codeColor,
-                    modifier = Modifier.weight(1f),
-                )
-            } else {
-                Text(
-                    text = stringResource(R.string.twofactor_missing_secret_label),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-            CountdownRing(remaining = remaining, period = account.period, expiring = expiring)
+        if (showDivider) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 76.dp, end = 18.dp)
+                    .height(1.dp)
+                    .background(MaterialTheme.colorScheme.outlineVariant),
+            )
         }
     }
 }
@@ -448,12 +571,12 @@ private fun CountdownRing(remaining: Int, period: Int, expiring: Boolean) {
     val trackColor = MaterialTheme.colorScheme.surfaceVariant
     val activeColor = if (expiring) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
 
-    Box(modifier = Modifier.size(32.dp), contentAlignment = Alignment.Center) {
+    Box(modifier = Modifier.size(28.dp), contentAlignment = Alignment.Center) {
         Canvas(modifier = Modifier.fillMaxSize()) {
-            val stroke = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
+            val stroke = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round)
             drawCircle(
                 color = trackColor,
-                radius = (size.minDimension / 2f) - (3.dp.toPx() / 2f),
+                radius = (size.minDimension / 2f) - (2.5.dp.toPx() / 2f),
                 style = stroke,
             )
             drawArc(
@@ -466,10 +589,25 @@ private fun CountdownRing(remaining: Int, period: Int, expiring: Boolean) {
         }
         Text(
             text = remaining.toString(),
-            style = MaterialTheme.typography.labelSmall,
+            fontSize = 9.sp,
+            fontWeight = FontWeight.Medium,
             color = if (expiring) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
+}
+
+/** 发行方 → 稳定色块颜色。 */
+private fun issuerTileColor(key: String): Color {
+    val palette = listOf(
+        LumaPalette.Purple,
+        LumaPalette.Accent,
+        LumaPalette.Orange,
+        LumaPalette.Green,
+        LumaPalette.Cyan,
+        LumaPalette.Pink,
+        LumaPalette.Brown,
+    )
+    return palette[(key.hashCode().toLong().absoluteValue % palette.size).toInt()]
 }
 
 // MARK: - 添加 / 编辑表单
@@ -567,25 +705,44 @@ private fun TwoFactorEditorScreen(
         }
     }
 
-    Surface(modifier = Modifier.fillMaxSize(), color = androidx.compose.ui.graphics.Color.Transparent) {
-        Column(modifier = Modifier.fillMaxSize()) {
+    Surface(modifier = Modifier.fillMaxSize(), color = Color.Transparent) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .navigationBarsPadding(),
+        ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 8.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
+                    .statusBarsPadding()
+                    .padding(start = 20.dp, end = 20.dp, top = 2.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                TextButton(onClick = onCancel) {
-                    Text(stringResource(R.string.twofactor_back))
-                }
-                Text(
-                    text = stringResource(
-                        if (isEditing) R.string.twofactor_editor_edit_title else R.string.twofactor_editor_add_title,
-                    ),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.weight(1f),
+                LumaTopAction(
+                    icon = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = stringResource(R.string.twofactor_back),
+                    onClick = onCancel,
                 )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(
+                            if (isEditing) R.string.twofactor_editor_edit_title
+                            else R.string.twofactor_editor_add_title,
+                        ),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        maxLines = 1,
+                    )
+                    Text(
+                        text = stringResource(
+                            if (mode == TwoFactorEditorMode.Manual) R.string.twofactor_manual
+                            else R.string.twofactor_paste_link,
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 Button(
                     onClick = { save() },
                     enabled = draftResult != null,
@@ -603,7 +760,7 @@ private fun TwoFactorEditorScreen(
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 if (!isEditing) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         for (entry in TwoFactorEditorMode.entries) {
                             val title = stringResource(
                                 if (entry == TwoFactorEditorMode.Manual) {
@@ -612,45 +769,44 @@ private fun TwoFactorEditorScreen(
                                     R.string.twofactor_paste_link
                                 },
                             )
-                            if (mode == entry) {
-                                Button(onClick = {}, modifier = Modifier.weight(1f)) { Text(title) }
-                            } else {
-                                OutlinedButton(
-                                    onClick = {
-                                        mode = entry
-                                        message = null
-                                    },
-                                    modifier = Modifier.weight(1f),
-                                ) { Text(title) }
-                            }
+                            ModeChip(
+                                text = title,
+                                selected = mode == entry,
+                                onClick = {
+                                    mode = entry
+                                    message = null
+                                },
+                                modifier = Modifier.weight(1f),
+                            )
                         }
                     }
                 }
 
+                LumaCard(contentPadding = 16.dp) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 when (mode) {
                     TwoFactorEditorMode.Manual -> {
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            OutlinedTextField(
+                            LumaTextField(
                                 value = issuer,
                                 onValueChange = { issuer = it },
                                 modifier = Modifier.weight(1f),
-                                label = { Text(stringResource(R.string.twofactor_field_issuer)) },
+                                label = stringResource(R.string.twofactor_field_issuer),
                                 singleLine = true,
                             )
-                            OutlinedTextField(
+                            LumaTextField(
                                 value = name,
                                 onValueChange = { name = it },
                                 modifier = Modifier.weight(1f),
-                                label = { Text(stringResource(R.string.twofactor_field_account)) },
+                                label = stringResource(R.string.twofactor_field_account),
                                 singleLine = true,
                             )
                         }
-                        OutlinedTextField(
+                        LumaTextField(
                             value = secret,
                             onValueChange = { secret = it },
-                            modifier = Modifier.fillMaxWidth(),
-                            label = { Text(stringResource(R.string.twofactor_field_secret)) },
-                            placeholder = { Text(stringResource(R.string.twofactor_secret_placeholder)) },
+                            label = stringResource(R.string.twofactor_field_secret),
+                            placeholder = stringResource(R.string.twofactor_secret_placeholder),
                             singleLine = true,
                             textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
                         )
@@ -690,15 +846,16 @@ private fun TwoFactorEditorScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        OutlinedTextField(
+                        LumaTextField(
                             value = linkText,
                             onValueChange = { linkText = it },
-                            modifier = Modifier.fillMaxWidth(),
-                            label = { Text(stringResource(R.string.twofactor_paste_link)) },
-                            placeholder = { Text(stringResource(R.string.twofactor_link_placeholder)) },
+                            label = stringResource(R.string.twofactor_paste_link),
+                            placeholder = stringResource(R.string.twofactor_link_placeholder),
                             minLines = 2,
                             maxLines = 4,
                         )
+                    }
+                    }
                     }
                 }
 
@@ -742,21 +899,17 @@ private fun DraftPreview(
 ) {
     val key = Base32.decode(draft.secret)
     if (key == null) return
-    Surface(
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
+    LumaCard(contentPadding = 18.dp) {
         Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = draft.displayTitle,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
                     text = draft.displaySubtitle,
@@ -773,11 +926,39 @@ private fun DraftPreview(
             )
             Text(
                 text = TotpGenerator.display(code, hidesCodes),
-                style = MaterialTheme.typography.headlineSmall,
+                fontSize = 26.sp,
+                fontWeight = FontWeight.Bold,
                 fontFamily = FontFamily.Monospace,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = MaterialTheme.colorScheme.onSurface,
             )
         }
+    }
+}
+
+/** 手动/链接模式切换：选中为主色胶囊，未选中为白底胶囊。 */
+@Composable
+private fun ModeChip(
+    text: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier
+            .clip(RoundedCornerShape(50))
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(50),
+        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = if (selected) MaterialTheme.colorScheme.onPrimary
+            else MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(vertical = 11.dp),
+        )
     }
 }
 
@@ -792,18 +973,39 @@ private fun <T> MenuPicker(
     onSelect: (T) -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Text(
             text = label,
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Box {
-            OutlinedButton(
-                onClick = { expanded = true },
-                modifier = Modifier.fillMaxWidth(),
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { expanded = true },
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant,
             ) {
-                Text(optionLabel(selected))
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = optionLabel(selected),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Icon(
+                        imageVector = Icons.Filled.ArrowDropDown,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
             }
             DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                 for (option in options) {

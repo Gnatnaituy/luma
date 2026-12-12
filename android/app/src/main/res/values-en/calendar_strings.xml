@@ -16,6 +16,7 @@
     <string name="calendar_add_event">Add Event</string>
     <string name="calendar_new_event">New Event</string>
     <string name="calendar_edit_event">Edit Event</string>
+    <string name="calendar_event_title">Title</string>
     <string name="calendar_event_title_hint">Event Title</string>
     <string name="calendar_event_time">Event Time</string>
     <string name="calendar_reminder">Reminder</string>
@@ -32,4 +33,6 @@
     <string name="calendar_legend_solar_term">Solar Term</string>
     <string name="calendar_legend_holiday">Holiday</string>
     <string name="calendar_legend_workday">Make-up Workday</string>
+    <string name="calendar_events_unit">events</string>
+    <string name="calendar_add_hint">Tap + above to add one</string>
 </resources>

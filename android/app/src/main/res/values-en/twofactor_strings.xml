@@ -13,6 +13,9 @@
     <string name="twofactor_missing_secret_label">Missing secret</string>
     <string name="twofactor_missing_secret_count">%1$d accounts are missing secrets</string>
     <string name="twofactor_account_count">%1$d accounts</string>
+    <string name="twofactor_copy_hint">Tap a code to copy it</string>
+    <string name="twofactor_accounts_label">Accounts</string>
+    <string name="twofactor_refresh_hint">Codes refresh every 30 seconds</string>
     <string name="twofactor_hide_codes">Hide Codes</string>
     <string name="twofactor_show_codes">Show Codes</string>
     <string name="twofactor_empty_title">No Two-Factor Accounts</string>

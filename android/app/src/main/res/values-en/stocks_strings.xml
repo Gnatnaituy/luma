@@ -57,7 +57,19 @@
     <string name="stocks_quote_time">Quote time %1$s</string>
     <string name="stocks_quote_time_empty">Quote time —</string>
     <string name="stocks_updated_at">Updated %1$s</string>
+    <string name="stocks_source_label">Source: %1$s</string>
     <string name="stocks_data_note">Market data is requested only when adding a stock or refreshing manually.</string>
+
+    <!-- ColorOS-style list -->
+    <string name="stocks_watchlist_label">Watchlist</string>
+    <string name="stocks_pending">No quotes yet</string>
+    <string name="stocks_watchlist_title">Watchlist</string>
+    <string name="stocks_unit_share">stocks</string>
+    <string name="stocks_rise_label">Up</string>
+    <string name="stocks_fall_label">Down</string>
+    <string name="stocks_pulse_title">Today</string>
+    <string name="stocks_local_only">Fetched locally</string>
+    <string name="stocks_metrics_title">Market data</string>
     <string name="stocks_refresh_partial">Refreshed %1$d/%2$d symbols; %3$d failed</string>
 
     <!-- Preferences -->

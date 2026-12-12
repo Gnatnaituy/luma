@@ -11,6 +11,14 @@
     <string name="transfer_receive_toggle">自动接收</string>
     <string name="transfer_receive_hint">收到的文件保存在应用内的 received 目录，点击记录可用系统应用打开，或分享出去。</string>
     <string name="transfer_records_title">传输记录</string>
+    <string name="transfer_pick_files_hint">从手机选择文件发送到 Mac</string>
+    <string name="transfer_receive_state_on">已开启</string>
+    <string name="transfer_receive_state_off">已关闭</string>
+    <string name="transfer_receive_caption">文件保存在应用内</string>
+    <string name="transfer_pairing_label">配对设备</string>
+    <string name="transfer_paired_online">已配对</string>
+    <string name="transfer_unpaired_title">尚未配对 Mac</string>
+    <string name="transfer_records_empty_hint">发送或接收的文件会出现在这里</string>
     <string name="transfer_records_empty">暂无传输记录</string>
     <string name="transfer_unpaired_hint">还没有配对 Mac。先在「设置 → 局域网同步」完成配对，再回来互传文件与文本。</string>
     <string name="transfer_direction_received">收到</string>

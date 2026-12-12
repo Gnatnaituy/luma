@@ -11,6 +11,14 @@
     <string name="transfer_receive_toggle">Receive automatically</string>
     <string name="transfer_receive_hint">Received files are stored inside the app (received folder). Tap a record to open it with a system app, or share it out.</string>
     <string name="transfer_records_title">History</string>
+    <string name="transfer_pick_files_hint">Pick files from this phone</string>
+    <string name="transfer_receive_state_on">On</string>
+    <string name="transfer_receive_state_off">Off</string>
+    <string name="transfer_receive_caption">Files stay in the app</string>
+    <string name="transfer_pairing_label">Paired device</string>
+    <string name="transfer_paired_online">Paired</string>
+    <string name="transfer_unpaired_title">No Mac paired yet</string>
+    <string name="transfer_records_empty_hint">Sent and received files show up here</string>
     <string name="transfer_records_empty">No transfers yet</string>
     <string name="transfer_unpaired_hint">No Mac paired yet. Pair it under “Settings → LAN Sync” first, then come back to send files and text both ways.</string>
     <string name="transfer_direction_received">Received</string>

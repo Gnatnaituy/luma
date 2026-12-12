@@ -9,32 +9,24 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
@@ -43,7 +35,6 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -58,19 +49,19 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import app.luma.android.core.l10n.L10n
 import app.luma.android.core.ui.LumaBackground
+import app.luma.android.core.ui.LumaPageHeader
 import app.luma.android.core.ui.LumaTheme
+import app.luma.android.core.ui.LumaTopAction
 import app.luma.android.feature.calendar.CalendarScreen
 import app.luma.android.feature.stocks.StocksScreen
 import app.luma.android.feature.twofactor.TwoFactorScreen
@@ -131,6 +122,8 @@ private enum class LumaScreen { Main, Settings, Scan }
 private fun LumaAppContent(graph: AppGraph, openTransferSignal: Int) {
     var tab by remember { mutableStateOf(HomeTab.Calendar) }
     var screen by remember { mutableStateOf(LumaScreen.Main) }
+    // 详情/编辑等二级页自行绘制头部，此时隐藏大标题，避免双层标题占掉一整屏。
+    var nestedPage by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     // 从文件接收通知进入：直接切到传输页。
@@ -188,7 +181,12 @@ private fun LumaAppContent(graph: AppGraph, openTransferSignal: Int) {
                 LumaScreen.Main -> MainTabs(
                     graph = graph,
                     tab = tab,
-                    onSelectTab = { tab = it },
+                    nestedPage = nestedPage,
+                    onNestedPageChange = { nestedPage = it },
+                    onSelectTab = {
+                        tab = it
+                        nestedPage = false
+                    },
                     onOpenSettings = { screen = LumaScreen.Settings },
                 )
 
@@ -215,18 +213,39 @@ private fun LumaAppContent(graph: AppGraph, openTransferSignal: Int) {
     }
 }
 
-/** 底部导航主界面：品牌头部 + 四页 + 悬浮导航条。 */
+/** 底部导航主界面：大标题头部 + 四页 + 悬浮胶囊导航。 */
 @Composable
 private fun MainTabs(
     graph: AppGraph,
     tab: HomeTab,
     onSelectTab: (HomeTab) -> Unit,
     onOpenSettings: () -> Unit,
+    nestedPage: Boolean = false,
+    onNestedPageChange: (Boolean) -> Unit = {},
 ) {
     Scaffold(
         containerColor = Color.Transparent,
-        topBar = { LumaTopBar(tab = tab, onOpenSettings = onOpenSettings) },
-        bottomBar = { LumaBottomBar(tab = tab, onSelectTab = onSelectTab) },
+        topBar = {
+            if (!nestedPage) {
+                LumaPageHeader(
+                    title = tab.title(),
+                    subtitle = tab.subtitle(),
+                    modifier = Modifier.statusBarsPadding(),
+                    actions = {
+                        LumaTopAction(
+                            icon = Icons.Filled.Settings,
+                            contentDescription = L10n.t(zh = "设置", en = "Settings"),
+                            onClick = onOpenSettings,
+                        )
+                    },
+                )
+            }
+        },
+        bottomBar = {
+            if (!nestedPage) {
+                LumaBottomBar(tab = tab, onSelectTab = onSelectTab)
+            }
+        },
     ) { padding ->
         AnimatedContent(
             targetState = tab,
@@ -250,15 +269,20 @@ private fun MainTabs(
             label = "tab",
         ) { target ->
             when (target) {
-                HomeTab.Calendar -> CalendarScreen(store = graph.calendarStore)
+                HomeTab.Calendar -> CalendarScreen(
+                    store = graph.calendarStore,
+                    onNestedPageChange = onNestedPageChange,
+                )
                 HomeTab.Stocks -> StocksScreen(
                     store = graph.stocksStore,
                     colorThemeStore = graph.stocksColorThemeStore,
                     dataSourceStore = graph.stocksDataSourceStore,
+                    onNestedPageChange = onNestedPageChange,
                 )
                 HomeTab.TwoFactor -> TwoFactorScreen(
                     store = graph.twofactorStore,
                     prefs = graph.twofactorPrefs,
+                    onNestedPageChange = onNestedPageChange,
                 )
                 HomeTab.Transfer -> app.luma.android.feature.transfer.TransferScreen(
                     settings = graph.settings,
@@ -270,141 +294,71 @@ private fun MainTabs(
     }
 }
 
-@Composable
-private fun LumaTopBar(tab: HomeTab, onOpenSettings: () -> Unit) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .statusBarsPadding()
-            .padding(start = 20.dp, end = 14.dp, top = 6.dp, bottom = 2.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier
-                    .size(8.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary),
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = "LUMA",
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 2.4.sp,
-                ),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(modifier = Modifier.weight(1f))
-            Surface(
-                modifier = Modifier.size(42.dp),
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.9f),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
-            ) {
-                IconButton(onClick = onOpenSettings, modifier = Modifier.fillMaxSize()) {
-                    Icon(
-                        imageVector = Icons.Filled.Settings,
-                        contentDescription = L10n.t(zh = "设置", en = "Settings"),
-                        modifier = Modifier.size(20.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        }
-        Spacer(modifier = Modifier.height(4.dp))
-        AnimatedContent(
-            targetState = tab,
-            transitionSpec = {
-                fadeIn(tween(200)) togetherWith fadeOut(tween(120))
-            },
-            label = "title",
-        ) { target ->
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = target.title(),
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
-                Text(
-                    text = target.subtitle(),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-    }
-}
-
+/**
+ * 悬浮胶囊导航（ColorOS 文件管理底部同款）：
+ * 白底大圆角、无描边、选中项纯黑、未选中浅灰，图标随选中轻微放大。
+ */
 @Composable
 private fun LumaBottomBar(tab: HomeTab, onSelectTab: (HomeTab) -> Unit) {
-    Surface(
+    Box(
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 14.dp, vertical = 8.dp),
-        shape = RoundedCornerShape(28.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.94f),
-        tonalElevation = 4.dp,
-        shadowElevation = 16.dp,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
+            .padding(horizontal = 22.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(6.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(32.dp),
+            color = MaterialTheme.colorScheme.surface,
+            shadowElevation = 14.dp,
         ) {
-            HomeTab.entries.forEach { item ->
-                val selected = item == tab
-                val background by animateColorAsState(
-                    targetValue = if (selected) {
-                        MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
-                    } else {
-                        Color.Transparent
-                    },
-                    animationSpec = tween(220),
-                    label = "navBackground",
-                )
-                val iconScale by animateFloatAsState(
-                    targetValue = if (selected) 1.12f else 1f,
-                    animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioMediumBouncy,
-                        stiffness = Spring.StiffnessMediumLow,
-                    ),
-                    label = "navScale",
-                )
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(22.dp))
-                        .background(background)
-                        .clickable { onSelectTab(item) }
-                        .padding(vertical = 8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(3.dp),
-                ) {
-                    Icon(
-                        imageVector = item.icon,
-                        contentDescription = item.title(),
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                HomeTab.entries.forEach { item ->
+                    val selected = item == tab
+                    val tint by animateColorAsState(
+                        targetValue = if (selected) {
+                            MaterialTheme.colorScheme.onSurface
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f)
+                        },
+                        animationSpec = tween(220),
+                        label = "navTint",
+                    )
+                    val iconScale by animateFloatAsState(
+                        targetValue = if (selected) 1.08f else 1f,
+                        animationSpec = tween(220, easing = FastOutSlowInEasing),
+                        label = "navScale",
+                    )
+                    Column(
                         modifier = Modifier
-                            .size(22.dp)
-                            .scale(iconScale),
-                        tint = if (selected) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                    )
-                    Text(
-                        text = item.title(),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (selected) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                        maxLines = 1,
-                    )
+                            .weight(1f)
+                            .clickable { onSelectTab(item) }
+                            .padding(vertical = 6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                    ) {
+                        Icon(
+                            imageVector = item.icon,
+                            contentDescription = item.title(),
+                            modifier = Modifier
+                                .size(24.dp)
+                                .scale(iconScale),
+                            tint = tint,
+                        )
+                        Text(
+                            text = item.title(),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                            color = tint,
+                            maxLines = 1,
+                        )
+                    }
                 }
             }
         }

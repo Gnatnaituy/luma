@@ -57,7 +57,19 @@
     <string name="stocks_quote_time">行情时间 %1$s</string>
     <string name="stocks_quote_time_empty">行情时间 —</string>
     <string name="stocks_updated_at">本地刷新 %1$s</string>
+    <string name="stocks_source_label">数据源：%1$s</string>
     <string name="stocks_data_note">行情数据仅在新增股票或手动刷新时请求。</string>
+
+    <!-- ColorOS 风格列表 -->
+    <string name="stocks_watchlist_label">自选</string>
+    <string name="stocks_pending">尚未获取行情</string>
+    <string name="stocks_watchlist_title">自选行情</string>
+    <string name="stocks_unit_share">只</string>
+    <string name="stocks_rise_label">涨</string>
+    <string name="stocks_fall_label">跌</string>
+    <string name="stocks_pulse_title">今日涨跌</string>
+    <string name="stocks_local_only">仅本机拉取</string>
+    <string name="stocks_metrics_title">行情数据</string>
     <string name="stocks_refresh_partial">已刷新 %1$d/%2$d 个标的，%3$d 个失败</string>
 
     <!-- 偏好 -->

@@ -1,5 +1,6 @@
 package app.luma.android.feature.stocks
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -14,6 +15,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -67,6 +70,20 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import app.luma.android.core.ui.LumaCard
+import app.luma.android.core.ui.LumaEmptyState
+import app.luma.android.core.ui.LumaGroupCard
+import app.luma.android.core.ui.LumaLetterTile
+import app.luma.android.core.ui.LumaPalette
+import app.luma.android.core.ui.LumaSearchField
+import app.luma.android.core.ui.LumaSectionHeader
+import app.luma.android.core.ui.LumaTopAction
+import kotlin.math.absoluteValue
 
 /**
  * 股票功能 UI 状态编排（快照/图表缓存只进内存，不进同步、不进 watchlist 文件）。
@@ -349,12 +366,15 @@ internal class StocksModel(
  * )
  * ```
  */
+// ---------------------------------------------------------------- 列表页
+
 @Composable
 fun StocksScreen(
     store: StockStore,
     colorThemeStore: StockColorThemeStore,
     dataSourceStore: StockDataSourceStore,
     modifier: Modifier = Modifier,
+    onNestedPageChange: (Boolean) -> Unit = {},
 ) {
     val model = remember(store, colorThemeStore, dataSourceStore) {
         StocksModel(store, colorThemeStore, dataSourceStore, StockApi())
@@ -364,45 +384,96 @@ fun StocksScreen(
     // 进入页面自动拉一次行情（同步只带元数据，快照各端自取）。
     LaunchedEffect(Unit) { model.refreshAll() }
 
+    LaunchedEffect(detailOpen) { onNestedPageChange(detailOpen) }
+
     val selected = model.selected
+    BackHandler(enabled = detailOpen) { detailOpen = false }
     if (detailOpen && selected != null) {
         StockDetailScreen(model = model, snapshot = selected, onBack = { detailOpen = false })
         return
     }
 
-    Column(modifier = modifier.fillMaxSize()) {
-        StockAddBar(model = model)
+    val quoted = model.records.filter { it.fetchedAt > 0.0 }
+    val rising = quoted.count { it.isRising }
+    val falling = quoted.size - rising
+    val latestUpdate = quoted.mapNotNull { it.fetchedAt.takeIf { at -> at > 0.0 } }.maxOrNull()
+
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 2.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        item { StockToolbar(model = model) }
+
         if (model.records.isEmpty()) {
-            StockListEmptyState(modifier = Modifier.fillMaxSize())
+            item {
+                LumaCard(contentPadding = 4.dp) {
+                    LumaEmptyState(
+                        icon = Icons.Filled.Star,
+                        iconColor = LumaPalette.Amber,
+                        title = stringResource(R.string.stocks_empty_title),
+                        message = stringResource(R.string.stocks_empty_hint),
+                    )
+                }
+            }
         } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                    start = 10.dp, end = 10.dp, top = 2.dp, bottom = 16.dp,
-                ),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                items(model.records, key = { it.symbol }) { stock ->
-                    androidx.compose.foundation.layout.Box(modifier = Modifier.animateItem()) {
+            item {
+                StockPulseRow(
+                    count = model.records.size,
+                    hasQuotes = quoted.isNotEmpty(),
+                    rising = rising,
+                    falling = falling,
+                    risingColor = StockStyle.risingColor(model.colorTheme),
+                    fallingColor = StockStyle.fallingColor(model.colorTheme),
+                    latestUpdate = latestUpdate,
+                    colorTheme = model.colorTheme,
+                )
+            }
+            item {
+                LumaSectionHeader(
+                    title = stringResource(R.string.stocks_watchlist_title),
+                    action = {
+                        Text(
+                            text = L10n.t(
+                                zh = "${model.records.size} 只",
+                                en = "${model.records.size}",
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    },
+                )
+            }
+            item {
+                LumaGroupCard {
+                    model.records.forEachIndexed { index, stock ->
                         StockListRow(
-                        stock = stock,
-                        colorTheme = model.colorTheme,
-                        selected = model.selectedSymbol == stock.symbol,
-                        onClick = {
-                            model.select(stock.symbol)
-                            detailOpen = true
-                        },
-                        onRemove = { model.remove(stock.symbol) },
+                            stock = stock,
+                            colorTheme = model.colorTheme,
+                            showDivider = index != model.records.lastIndex,
+                            onClick = {
+                                model.select(stock.symbol)
+                                detailOpen = true
+                            },
                         )
                     }
                 }
+            }
+            item {
+                Text(
+                    text = stringResource(R.string.stocks_data_note),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                )
             }
         }
     }
 }
 
+/** 搜索框 + 刷新/偏好按钮 + 搜索建议。 */
 @Composable
-private fun StockAddBar(model: StocksModel) {
+private fun StockToolbar(model: StocksModel) {
     val scope = rememberCoroutineScope()
     var query by remember { mutableStateOf("") }
     var suggestions by remember { mutableStateOf<List<StockSearchResult>>(emptyList()) }
@@ -428,48 +499,58 @@ private fun StockAddBar(model: StocksModel) {
         }
     }
 
-    Column {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 12.dp, end = 12.dp, top = 2.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            OutlinedTextField(
+            LumaSearchField(
                 value = query,
                 onValueChange = { query = it },
-                placeholder = { Text(stringResource(R.string.stocks_symbol_or_name)) },
-                singleLine = true,
-                textStyle = MaterialTheme.typography.bodyMedium,
+                placeholder = stringResource(R.string.stocks_symbol_or_name),
                 modifier = Modifier.weight(1f),
-            )
-            Spacer(modifier = Modifier.width(4.dp))
-            if (model.records.isNotEmpty()) {
-                IconButton(
-                    onClick = { scope.launch { model.refreshAll() } },
-                    enabled = !model.isBusy,
-                    modifier = Modifier.size(40.dp),
-                ) {
-                    if (model.isRefreshingAll) {
-                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                    } else {
-                        Icon(
-                            imageVector = Icons.Filled.Refresh,
-                            contentDescription = stringResource(R.string.stocks_action_refresh_all),
+                trailing = {
+                    if (model.isLoading) {
+                        CircularProgressIndicator(
+                            modifier = Modifier
+                                .padding(end = 6.dp)
+                                .size(20.dp),
+                            strokeWidth = 2.dp,
                         )
+                    } else {
+                        IconButton(
+                            onClick = {
+                                performAdd(suggestions.firstOrNull()?.symbol ?: query)
+                            },
+                            enabled = query.isNotBlank() && !model.isBusy,
+                            modifier = Modifier.size(36.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Add,
+                                contentDescription = stringResource(R.string.stocks_action_add),
+                                tint = if (query.isNotBlank() && !model.isBusy) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                                },
+                            )
+                        }
                     }
-                }
-            }
+                },
+            )
+            LumaTopAction(
+                icon = Icons.Filled.Refresh,
+                contentDescription = stringResource(R.string.stocks_action_refresh_all),
+                onClick = { scope.launch { model.refreshAll() } },
+                enabled = !model.isBusy,
+            )
             Box {
-                IconButton(
+                LumaTopAction(
+                    icon = Icons.Filled.MoreVert,
+                    contentDescription = stringResource(R.string.stocks_theme_title),
                     onClick = { pickerOpen = true },
-                    modifier = Modifier.size(40.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.MoreVert,
-                        contentDescription = stringResource(R.string.stocks_theme_title),
-                    )
-                }
+                )
                 StockPreferenceMenu(
                     expanded = pickerOpen,
                     onDismiss = { pickerOpen = false },
@@ -485,69 +566,34 @@ private fun StockAddBar(model: StocksModel) {
                     },
                 )
             }
-            IconButton(
-                onClick = {
-                    val target = suggestions.firstOrNull()?.symbol ?: query
-                    performAdd(target)
-                },
-                enabled = !model.isBusy && query.isNotBlank(),
-            ) {
-                if (model.isLoading) {
-                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                } else {
-                    Icon(
-                        imageVector = Icons.Filled.Add,
-                        contentDescription = stringResource(R.string.stocks_action_add),
-                    )
-                }
-            }
         }
 
         if (model.errorMessage.isNotEmpty()) {
-            NoticeText(text = model.errorMessage, modifier = Modifier.padding(horizontal = 16.dp))
+            Text(
+                text = model.errorMessage,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(horizontal = 4.dp),
+            )
         }
         model.refreshSummary?.let { (total, failures) ->
-            NoticeText(
+            Text(
                 text = stringResource(R.string.stocks_refresh_partial, total, total - failures, failures),
-                modifier = Modifier.padding(horizontal = 16.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 4.dp),
             )
         }
 
         if (suggestions.isNotEmpty()) {
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 4.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-            ) {
-                Column {
-                    for (suggestion in suggestions.take(SUGGESTION_DISPLAY_LIMIT)) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { performAdd(suggestion.symbol) }
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = suggestion.name,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                Text(
-                                    text = "${suggestion.symbol} · ${localizedMarket(suggestion.market)}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-                    }
+            LumaGroupCard {
+                val shown = suggestions.take(SUGGESTION_DISPLAY_LIMIT)
+                shown.forEachIndexed { index, suggestion ->
+                    SuggestionRow(
+                        suggestion = suggestion,
+                        showDivider = index != shown.lastIndex,
+                        onClick = { performAdd(suggestion.symbol) },
+                    )
                 }
             }
         }
@@ -555,70 +601,224 @@ private fun StockAddBar(model: StocksModel) {
 }
 
 @Composable
-private fun NoticeText(text: String, modifier: Modifier = Modifier) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.error,
-        modifier = modifier.padding(vertical = 2.dp),
-    )
-}
-
-@Composable
-private fun StockListEmptyState(modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier.padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Text(
-            text = stringResource(R.string.stocks_empty_title),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
-        )
-        Spacer(modifier = Modifier.height(6.dp))
-        Text(
-            text = stringResource(R.string.stocks_empty_hint),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+private fun SuggestionRow(
+    suggestion: StockSearchResult,
+    showDivider: Boolean,
+    onClick: () -> Unit,
+) {
+    Column {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onClick)
+                .padding(horizontal = 18.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            LumaLetterTile(
+                letter = suggestion.name.take(1).ifBlank { suggestion.symbol.take(1) },
+                container = tileColorFor(suggestion.symbol),
+                size = 40.dp,
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = suggestion.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = "${suggestion.symbol} · ${localizedMarket(suggestion.market)}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Icon(
+                imageVector = Icons.Filled.Add,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+        if (showDivider) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 72.dp, end = 18.dp)
+                    .height(1.dp)
+                    .background(MaterialTheme.colorScheme.outlineVariant),
+            )
+        }
     }
 }
 
+/** 两张并排统计卡：自选数量 + 今日涨跌。 */
+@Composable
+private fun StockPulseRow(
+    count: Int,
+    hasQuotes: Boolean,
+    rising: Int,
+    falling: Int,
+    risingColor: Color,
+    fallingColor: Color,
+    latestUpdate: Double?,
+    colorTheme: StockColorTheme,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(138.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        LumaCard(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight(),
+            contentPadding = 16.dp,
+        ) {
+            Text(
+                text = stringResource(R.string.stocks_watchlist_label),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(
+                    text = count.toString(),
+                    style = MaterialTheme.typography.displaySmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(
+                    text = stringResource(R.string.stocks_unit_share),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 7.dp),
+                )
+            }
+            Spacer(modifier = Modifier.weight(1f))
+            Text(
+                text = if (latestUpdate != null) {
+                    stringResource(R.string.stocks_updated_at, formatFetchedAt(latestUpdate))
+                } else {
+                    stringResource(R.string.stocks_pending)
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+
+        LumaCard(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight(),
+            contentPadding = 16.dp,
+        ) {
+            Text(
+                text = stringResource(R.string.stocks_pulse_title),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                Column {
+                    Text(
+                        text = if (hasQuotes) rising.toString() else "0",
+                        fontSize = 28.sp,
+                        lineHeight = 34.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = if (hasQuotes) {
+                            risingColor
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                    )
+                    Text(
+                        text = stringResource(R.string.stocks_rise_label),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Column {
+                    Text(
+                        text = if (hasQuotes) falling.toString() else "0",
+                        fontSize = 28.sp,
+                        lineHeight = 34.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = if (hasQuotes) {
+                            fallingColor
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                    )
+                    Text(
+                        text = stringResource(R.string.stocks_fall_label),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.weight(1f))
+            Text(
+                text = stringResource(
+                    if (colorTheme == StockColorTheme.GREEN_UP_RED_DOWN) {
+                        R.string.stocks_theme_green_up
+                    } else {
+                        R.string.stocks_theme_red_up
+                    },
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+/** 自选行：彩块首字 + 名称/代码 + 现价/涨跌胶囊。 */
 @Composable
 private fun StockListRow(
     stock: StockSnapshot,
     colorTheme: StockColorTheme,
-    selected: Boolean,
+    showDivider: Boolean,
     onClick: () -> Unit,
-    onRemove: () -> Unit,
 ) {
-    val risingColor = StockStyle.color(colorTheme, stock.isRising)
-    Surface(
-        shape = RoundedCornerShape(10.dp),
-        color = if (selected) {
-            MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
-        } else {
-            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
-        },
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick),
-    ) {
+    val priceColor = if (stock.fetchedAt > 0) {
+        StockStyle.color(colorTheme, stock.isRising)
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Column {
         Row(
-            modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onClick)
+                .padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
+            LumaLetterTile(
+                letter = stock.name.take(1).ifBlank { stock.symbol.take(1) },
+                container = tileColorFor(stock.symbol),
+            )
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = stock.symbol,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                )
-                Text(
                     text = stock.name,
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = "${stock.symbol} · ${localizedMarket(stock.marketName)}",
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -626,33 +826,70 @@ private fun StockListRow(
             }
             Column(horizontalAlignment = Alignment.End) {
                 Text(
-                    text = StockFormat.price(stock.price),
-                    style = MaterialTheme.typography.bodyMedium,
+                    text = if (stock.fetchedAt > 0) {
+                        StockFormat.price(stock.price)
+                    } else {
+                        "—"
+                    },
+                    fontSize = 17.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = risingColor,
+                    color = priceColor,
                     maxLines = 1,
                 )
-                Text(
-                    text = StockFormat.signedPercent(stock.changePercent),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = risingColor,
-                    maxLines = 1,
-                )
+                if (stock.fetchedAt > 0) {
+                    Spacer(modifier = Modifier.height(3.dp))
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(priceColor.copy(alpha = 0.10f))
+                            .padding(horizontal = 8.dp, vertical = 2.dp),
+                    ) {
+                        Text(
+                            text = StockFormat.signedPercent(stock.changePercent),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = priceColor,
+                            maxLines = 1,
+                        )
+                    }
+                }
             }
-            IconButton(onClick = onRemove) {
-                Icon(
-                    imageVector = Icons.Filled.Delete,
-                    contentDescription = stringResource(R.string.stocks_action_remove),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+        }
+        if (showDivider) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 76.dp, end = 18.dp)
+                    .height(1.dp)
+                    .background(MaterialTheme.colorScheme.outlineVariant),
+            )
         }
     }
 }
 
-/** 详情页：当前价、涨跌、开高低量、振幅等指标、多周期走势、刷新/删除。 */
+/** 代码 → 稳定色块颜色（不随刷新跳变）。 */
+private fun tileColorFor(key: String): Color {
+    val palette = listOf(
+        LumaPalette.Accent,
+        LumaPalette.Purple,
+        LumaPalette.Orange,
+        LumaPalette.Green,
+        LumaPalette.Cyan,
+        LumaPalette.Pink,
+        LumaPalette.Brown,
+    )
+    return palette[(key.hashCode().toLong().absoluteValue % palette.size).toInt()]
+}
+
+// ---------------------------------------------------------------- 详情页
+
+/** 详情页：价格主卡 + 走势卡 + 指标卡。 */
 @Composable
-private fun StockDetailScreen(model: StocksModel, snapshot: StockSnapshot, onBack: () -> Unit) {
+private fun StockDetailScreen(
+    model: StocksModel,
+    snapshot: StockSnapshot,
+    onBack: () -> Unit,
+) {
     val scope = rememberCoroutineScope()
     var selectedPeriod by remember(snapshot.symbol) {
         mutableStateOf(StockChartPeriod.DEFAULT_SELECTION)
@@ -662,76 +899,76 @@ private fun StockDetailScreen(model: StocksModel, snapshot: StockSnapshot, onBac
         model.loadChart(snapshot, selectedPeriod)
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        // 顶栏：返回 / 代码 / 刷新 / 移除
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(onClick = onBack) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = stringResource(R.string.stocks_action_back),
-                )
-            }
-            Text(
-                text = snapshot.symbol,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Spacer(modifier = Modifier.weight(1f))
-            IconButton(
-                onClick = {
-                    scope.launch {
-                        model.refreshSelected()
-                        model.selected?.let { model.loadChart(it, selectedPeriod, force = true) }
-                    }
-                },
-                enabled = !model.isBusy && !model.isLoadingChart,
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .navigationBarsPadding(),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 2.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        item {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                if (model.isBusy || model.isLoadingChart) {
-                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                } else {
-                    Icon(
-                        imageVector = Icons.Filled.Refresh,
-                        contentDescription = stringResource(R.string.stocks_action_refresh),
-                    )
-                }
-            }
-            IconButton(onClick = { model.remove(snapshot.symbol); onBack() }) {
-                Icon(
-                    imageVector = Icons.Filled.Delete,
+                LumaTopAction(
+                    icon = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = stringResource(R.string.stocks_action_back),
+                    onClick = onBack,
+                )
+                Spacer(modifier = Modifier.weight(1f))
+                LumaTopAction(
+                    icon = Icons.Filled.Refresh,
+                    contentDescription = stringResource(R.string.stocks_action_refresh),
+                    enabled = !model.isBusy && !model.isLoadingChart,
+                    onClick = {
+                        scope.launch {
+                            model.refreshSelected()
+                            model.selected?.let {
+                                model.loadChart(it, selectedPeriod, force = true)
+                            }
+                        }
+                    },
+                )
+                LumaTopAction(
+                    icon = Icons.Filled.Delete,
                     contentDescription = stringResource(R.string.stocks_action_remove),
                     tint = MaterialTheme.colorScheme.error,
+                    onClick = {
+                        model.remove(snapshot.symbol)
+                        onBack()
+                    },
                 )
             }
         }
 
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp)
-                .padding(bottom = 24.dp),
-        ) {
-            StockDetailHeader(snapshot = snapshot, colorTheme = model.colorTheme)
-            Spacer(modifier = Modifier.height(12.dp))
-            StockChartSection(
+        item { StockPriceCard(snapshot = snapshot, colorTheme = model.colorTheme) }
+        item {
+            StockChartCard(
                 model = model,
                 snapshot = snapshot,
                 selectedPeriod = selectedPeriod,
                 onPeriodSelect = { selectedPeriod = it },
             )
-            Spacer(modifier = Modifier.height(12.dp))
-            StockDayRange(snapshot = snapshot, colorTheme = model.colorTheme)
-            Spacer(modifier = Modifier.height(12.dp))
-            StockMetrics(snapshot = snapshot, periodChangePercent = periodChangePercentFor(model, snapshot, selectedPeriod))
-            Spacer(modifier = Modifier.height(12.dp))
-            StockDetailFooter(model = model, snapshot = snapshot)
         }
+        item {
+            StockMetricsCard(
+                snapshot = snapshot,
+                periodChangePercent = periodChangePercentFor(model, snapshot, selectedPeriod),
+            )
+        }
+        item { StockDetailFooter(dataSource = model.dataSource) }
     }
+}
+
+/** 行情时间戳（yyyyMMddHHmmss）→ 12-11 16:14:24；非标准格式原样返回。 */
+private fun formatQuoteTime(raw: String): String {
+    if (raw.length != 14 || raw.any { !it.isDigit() }) return raw
+    return raw.substring(4, 6) + "-" + raw.substring(6, 8) + " " +
+        raw.substring(8, 10) + ":" + raw.substring(10, 12) + ":" + raw.substring(12, 14)
 }
 
 private fun periodChangePercentFor(
@@ -746,48 +983,140 @@ private fun periodChangePercentFor(
     return (last - first) / first * 100
 }
 
+/** 价格主卡：名称、现价、涨跌胶囊、日内区间与刷新年月。 */
 @Composable
-private fun StockDetailHeader(snapshot: StockSnapshot, colorTheme: StockColorTheme) {
-    val risingColor = StockStyle.color(colorTheme, snapshot.isRising)
-    Row(verticalAlignment = Alignment.Top) {
-        Column(modifier = Modifier.weight(1f)) {
+private fun StockPriceCard(snapshot: StockSnapshot, colorTheme: StockColorTheme) {
+    val tint = if (snapshot.fetchedAt > 0) {
+        StockStyle.color(colorTheme, snapshot.isRising)
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    LumaCard(contentPadding = 20.dp) {
+        Row(verticalAlignment = Alignment.Top) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = snapshot.name,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(modifier = Modifier.height(3.dp))
+                Text(
+                    text = "${snapshot.symbol} · ${localizedMarket(snapshot.marketName)} · ${snapshot.currency}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(tint.copy(alpha = 0.10f))
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+            ) {
+                Text(
+                    text = StockFormat.signedChangeAndPercent(snapshot.change, snapshot.changePercent),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = tint,
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(10.dp))
+        Text(
+            text = StockFormat.price(snapshot.price),
+            fontSize = 42.sp,
+            lineHeight = 48.sp,
+            fontWeight = FontWeight.ExtraBold,
+            color = tint,
+        )
+        Spacer(modifier = Modifier.height(18.dp))
+        DayRangeBar(snapshot = snapshot, color = tint)
+        Spacer(modifier = Modifier.height(10.dp))
+        Row(modifier = Modifier.fillMaxWidth()) {
             Text(
-                text = snapshot.name,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = "${snapshot.symbol} · ${localizedMarket(snapshot.marketName)} · ${snapshot.currency}",
-                style = MaterialTheme.typography.labelSmall,
+                text = stringResource(R.string.stocks_day_range_low, StockFormat.price(snapshot.low)),
+                fontSize = 10.5.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(modifier = Modifier.weight(1f))
+            Text(
+                text = stringResource(R.string.stocks_day_range_current, StockFormat.price(snapshot.price)),
+                fontSize = 10.5.sp,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(modifier = Modifier.weight(1f))
+            Text(
+                text = stringResource(R.string.stocks_day_range_high, StockFormat.price(snapshot.high)),
+                fontSize = 10.5.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Column(horizontalAlignment = Alignment.End) {
+        Spacer(modifier = Modifier.height(16.dp))
+        Row(modifier = Modifier.fillMaxWidth()) {
             Text(
-                text = StockFormat.price(snapshot.price),
-                style = MaterialTheme.typography.displaySmall,
-                fontWeight = FontWeight.Bold,
-                fontSize = 30.sp,
-                lineHeight = 34.sp,
-                color = risingColor,
+                text = if (snapshot.quoteTime.isEmpty()) {
+                    stringResource(R.string.stocks_quote_time_empty)
+                } else {
+                    stringResource(R.string.stocks_quote_time, formatQuoteTime(snapshot.quoteTime))
+                },
+                fontSize = 10.5.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Text(
-                text = StockFormat.signedChangeAndPercent(snapshot.change, snapshot.changePercent),
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = risingColor,
-            )
+            Spacer(modifier = Modifier.weight(1f))
+            if (snapshot.fetchedAt > 0) {
+                Text(
+                    text = stringResource(R.string.stocks_updated_at, formatFetchedAt(snapshot.fetchedAt)),
+                    fontSize = 10.5.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun StockChartSection(
+private fun DayRangeBar(snapshot: StockSnapshot, color: Color) {
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(10.dp),
+    ) {
+        val position = (snapshot.dayPosition ?: 0.5).toFloat()
+        val width = maxWidth
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(8.dp)
+                .align(Alignment.CenterStart)
+                .background(
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f),
+                    shape = RoundedCornerShape(50),
+                ),
+        )
+        Box(
+            modifier = Modifier
+                .width(width * position)
+                .height(8.dp)
+                .align(Alignment.CenterStart)
+                .background(color = color.copy(alpha = 0.55f), shape = RoundedCornerShape(50)),
+        )
+        Box(
+            modifier = Modifier
+                .size(10.dp)
+                .align(Alignment.CenterStart)
+                .offset(x = (width * position - 5.dp).coerceIn(0.dp, width - 10.dp))
+                .background(color = color, shape = CircleShape),
+        )
+    }
+}
+
+/** 走势卡：周期切换 + 折线/蜡烛图 + 轴标。 */
+@Composable
+private fun StockChartCard(
     model: StocksModel,
     snapshot: StockSnapshot,
     selectedPeriod: StockChartPeriod,
@@ -796,88 +1125,90 @@ private fun StockChartSection(
     val points = model.pointsFor(selectedPeriod, snapshot)
     val periodChange = periodChangePercentFor(model, snapshot, selectedPeriod)
     val periodHigh = points.mapNotNull { it.high ?: it.close }.maxOrNull()
-    val periodLow = points.mapNotNull { it.low ?: it.close }.minOrNull()
+    val periodLow = points.mapNotNull { it.high ?: it.close }.minOrNull()
 
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(modifier = Modifier.padding(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+    LumaCard(contentPadding = 18.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = stringResource(R.string.stocks_chart_title, periodTitle(selectedPeriod)),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = stringResource(R.string.stocks_chart_points, points.size),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(modifier = Modifier.weight(1f))
+            if (periodChange != null) {
                 Text(
-                    text = stringResource(R.string.stocks_chart_title, periodTitle(selectedPeriod)),
-                    style = MaterialTheme.typography.titleSmall,
+                    text = stringResource(
+                        R.string.stocks_chart_period_change,
+                        StockFormat.signedPercent(periodChange),
+                    ),
+                    style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
+                    color = StockStyle.color(model.colorTheme, periodChange >= 0),
                 )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = stringResource(R.string.stocks_chart_points, points.size),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            }
+        }
+        Spacer(modifier = Modifier.height(12.dp))
+        StockPeriodSelector(selected = selectedPeriod, onSelect = onPeriodSelect)
+        Spacer(modifier = Modifier.height(14.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(CHART_HEIGHT),
+            contentAlignment = Alignment.Center,
+        ) {
+            StockChart(
+                points = points,
+                period = selectedPeriod,
+                rising = (periodChange ?: snapshot.changePercent) >= 0,
+                colorTheme = model.colorTheme,
+                modifier = Modifier.fillMaxSize(),
+            )
+            if (model.isLoadingChart) {
+                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+            }
+        }
+        if (model.chartErrorMessage.isNotEmpty()) {
+            Text(
+                text = model.chartErrorMessage,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(top = 6.dp),
+            )
+        } else if (selectedPeriod == StockChartPeriod.INTRADAY && points.isNotEmpty()) {
+            Row(modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 6.dp)) {
+                Text("09:15", style = timeLabelStyle())
                 Spacer(modifier = Modifier.weight(1f))
-                if (periodChange != null) {
+                Text("11:30 / 13:00", style = timeLabelStyle())
+                Spacer(modifier = Modifier.weight(1f))
+                Text("15:30", style = timeLabelStyle())
+            }
+        } else if (points.size >= 2) {
+            Row(modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 6.dp)) {
+                Text(chartDateLabel(selectedPeriod, points.first().date), style = timeLabelStyle())
+                Spacer(modifier = Modifier.weight(1f))
+                if (periodLow != null && periodHigh != null) {
                     Text(
                         text = stringResource(
-                            R.string.stocks_chart_period_change,
-                            StockFormat.signedPercent(periodChange),
+                            R.string.stocks_chart_low_high,
+                            StockFormat.price(periodLow),
+                            StockFormat.price(periodHigh),
                         ),
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-                        color = StockStyle.color(model.colorTheme, periodChange >= 0),
+                        style = timeLabelStyle(),
                     )
-                }
-            }
-            Spacer(modifier = Modifier.height(8.dp))
-
-            StockPeriodSelector(selected = selectedPeriod, onSelect = onPeriodSelect)
-            Spacer(modifier = Modifier.height(6.dp))
-
-            Box(modifier = Modifier.fillMaxWidth().height(CHART_HEIGHT), contentAlignment = Alignment.Center) {
-                StockChart(
-                    points = points,
-                    period = selectedPeriod,
-                    rising = (periodChange ?: snapshot.changePercent) >= 0,
-                    colorTheme = model.colorTheme,
-                    modifier = Modifier.fillMaxSize(),
-                )
-                if (model.isLoadingChart) {
-                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                }
-            }
-
-            if (model.chartErrorMessage.isNotEmpty()) {
-                Text(
-                    text = model.chartErrorMessage,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.error,
-                )
-            } else if (selectedPeriod == StockChartPeriod.INTRADAY && points.isNotEmpty()) {
-                Row {
-                    Text("09:15", style = timeLabelStyle())
                     Spacer(modifier = Modifier.weight(1f))
-                    Text("11:30 / 13:00", style = timeLabelStyle())
-                    Spacer(modifier = Modifier.weight(1f))
-                    Text("15:30", style = timeLabelStyle())
                 }
-            } else if (points.size >= 2) {
-                Row {
-                    Text(chartDateLabel(selectedPeriod, points.first().date), style = timeLabelStyle())
-                    Spacer(modifier = Modifier.weight(1f))
-                    if (periodLow != null && periodHigh != null) {
-                        Text(
-                            text = stringResource(
-                                R.string.stocks_chart_low_high,
-                                StockFormat.price(periodLow),
-                                StockFormat.price(periodHigh),
-                            ),
-                            style = timeLabelStyle(),
-                        )
-                        Spacer(modifier = Modifier.weight(1f))
-                    }
-                    Text(chartDateLabel(selectedPeriod, points.last().date), style = timeLabelStyle())
-                }
+                Text(chartDateLabel(selectedPeriod, points.last().date), style = timeLabelStyle())
             }
         }
     }
@@ -889,44 +1220,44 @@ private fun timeLabelStyle() = MaterialTheme.typography.labelSmall.copy(
 )
 
 @Composable
-private fun StockPeriodSelector(selected: StockChartPeriod, onSelect: (StockChartPeriod) -> Unit) {
+private fun StockPeriodSelector(
+    selected: StockChartPeriod,
+    onSelect: (StockChartPeriod) -> Unit,
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .background(
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                shape = RoundedCornerShape(9.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                shape = RoundedCornerShape(14.dp),
             )
             .padding(3.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         for (period in StockChartPeriod.entries) {
             val isSelected = period == selected
-            Text(
-                text = periodTitle(period),
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                color = if (isSelected) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-                maxLines = 1,
+            Box(
                 modifier = Modifier
                     .weight(1f)
+                    .clip(RoundedCornerShape(11.dp))
                     .background(
-                        color = if (isSelected) {
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
-                        } else {
-                            androidx.compose.ui.graphics.Color.Transparent
-                        },
-                        shape = RoundedCornerShape(7.dp),
+                        if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
                     )
                     .clickable { onSelect(period) }
-                    .padding(vertical = 6.dp)
-                    .fillMaxWidth(),
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-            )
+                    .padding(vertical = 7.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = periodTitle(period),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                    color = if (isSelected) {
+                        MaterialTheme.colorScheme.onPrimary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    maxLines = 1,
+                )
+            }
         }
     }
 }
@@ -948,84 +1279,9 @@ private fun chartDateLabel(period: StockChartPeriod, value: String): String = wh
     else -> value.take(10)
 }
 
+/** 指标卡：三列网格，只留文字层级，不再堆灰色小方块。 */
 @Composable
-private fun StockDayRange(snapshot: StockSnapshot, colorTheme: StockColorTheme) {
-    val barColor = StockStyle.color(colorTheme, snapshot.isRising)
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(modifier = Modifier.padding(12.dp)) {
-            Row {
-                Text(
-                    text = stringResource(R.string.stocks_day_range_title),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Spacer(modifier = Modifier.weight(1f))
-                Text(
-                    text = snapshot.dayPosition?.let { String.format(Locale.US, "%.0f%%", it * 100) } ?: "—",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-                    fontWeight = FontWeight.SemiBold,
-                    color = barColor,
-                )
-            }
-            Spacer(modifier = Modifier.height(8.dp))
-            BoxWithConstraints(modifier = Modifier.fillMaxWidth().height(10.dp)) {
-                val position = (snapshot.dayPosition ?: 0.5).toFloat()
-                val width = maxWidth
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(10.dp)
-                        .background(
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
-                            shape = RoundedCornerShape(5.dp),
-                        ),
-                )
-                Box(
-                    modifier = Modifier
-                        .width(width * position)
-                        .height(10.dp)
-                        .background(
-                            color = barColor.copy(alpha = 0.65f),
-                            shape = RoundedCornerShape(5.dp),
-                        ),
-                )
-                Box(
-                    modifier = Modifier
-                        .size(10.dp)
-                        .offset(x = (width * position - 5.dp).coerceIn(0.dp, width - 10.dp))
-                        .background(color = barColor, shape = CircleShape),
-                )
-            }
-            Spacer(modifier = Modifier.height(6.dp))
-            Row {
-                Text(
-                    text = stringResource(R.string.stocks_day_range_low, StockFormat.price(snapshot.low)),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(modifier = Modifier.weight(1f))
-                Text(
-                    text = stringResource(R.string.stocks_day_range_current, StockFormat.price(snapshot.price)),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(modifier = Modifier.weight(1f))
-                Text(
-                    text = stringResource(R.string.stocks_day_range_high, StockFormat.price(snapshot.high)),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun StockMetrics(snapshot: StockSnapshot, periodChangePercent: Double?) {
+private fun StockMetricsCard(snapshot: StockSnapshot, periodChangePercent: Double?) {
     val metrics = listOf(
         Metric(stringResource(R.string.stocks_metric_open), StockFormat.price(snapshot.open)),
         Metric(stringResource(R.string.stocks_metric_high), StockFormat.price(snapshot.high)),
@@ -1055,29 +1311,31 @@ private fun StockMetrics(snapshot: StockSnapshot, periodChangePercent: Double?) 
         ),
         Metric(stringResource(R.string.stocks_metric_industry), snapshot.industry ?: "—"),
     )
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        for (row in metrics.chunked(METRIC_COLUMNS)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (metric in row) {
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .background(
-                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                                shape = RoundedCornerShape(8.dp),
-                            )
-                            .padding(9.dp),
-                    ) {
+
+    LumaCard(contentPadding = 18.dp) {
+        Text(
+            text = stringResource(R.string.stocks_metrics_title),
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Spacer(modifier = Modifier.height(14.dp))
+        metrics.chunked(METRIC_COLUMNS).forEachIndexed { index, row ->
+            if (index > 0) Spacer(modifier = Modifier.height(14.dp))
+            Row(modifier = Modifier.fillMaxWidth()) {
+                row.forEach { metric ->
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = metric.title,
-                            style = MaterialTheme.typography.labelSmall,
+                            fontSize = 10.5.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = metric.value,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Medium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -1092,35 +1350,19 @@ private fun StockMetrics(snapshot: StockSnapshot, periodChangePercent: Double?) 
 private data class Metric(val title: String, val value: String)
 
 @Composable
-private fun StockDetailFooter(model: StocksModel, snapshot: StockSnapshot) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = if (snapshot.quoteTime.isEmpty()) {
-                    stringResource(R.string.stocks_quote_time_empty)
-                } else {
-                    stringResource(R.string.stocks_quote_time, snapshot.quoteTime)
-                },
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            if (snapshot.fetchedAt > 0) {
-                Text(
-                    text = "  ·  " + stringResource(R.string.stocks_updated_at, formatFetchedAt(snapshot.fetchedAt)),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Spacer(modifier = Modifier.weight(1f))
-            Text(
-                text = dataSourceTitle(model.dataSource),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+private fun StockDetailFooter(dataSource: StockDataSource) {
+    Column(
+        verticalArrangement = Arrangement.spacedBy(3.dp),
+        modifier = Modifier.padding(horizontal = 4.dp),
+    ) {
+        Text(
+            text = stringResource(R.string.stocks_source_label, dataSourceTitle(dataSource)),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         Text(
             text = stringResource(R.string.stocks_data_note),
-            style = MaterialTheme.typography.labelSmall,
+            style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }

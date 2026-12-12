@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -45,6 +46,19 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.luma.android.R
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.graphics.Color
+import app.luma.android.core.ui.LumaCard
+import app.luma.android.core.ui.LumaTopAction
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.BinaryBitmap
 import com.google.zxing.DecodeHintType
@@ -175,39 +189,71 @@ private fun CameraScanContent(
             },
         )
 
-        Surface(
+        Row(
             modifier = Modifier
-                .fillMaxWidth()
-                .statusBarsPadding(),
-            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
+                .align(Alignment.TopStart)
+                .statusBarsPadding()
+                .padding(start = 20.dp, end = 20.dp, top = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
+            Surface(
+                shape = CircleShape,
+                color = Color(0x66000000),
+            ) {
+                IconButton(onClick = onCancel, modifier = Modifier.size(44.dp)) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = stringResource(R.string.twofactor_cancel),
+                        tint = Color.White,
+                    )
+                }
+            }
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = Color(0x66000000),
             ) {
                 Text(
-                    text = stringResource(R.string.twofactor_scan_hint),
-                    style = MaterialTheme.typography.bodyMedium,
+                    text = stringResource(R.string.twofactor_scan_qr),
+                    style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    textAlign = TextAlign.Center,
+                    color = Color.White,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                 )
             }
+        }
+
+        Surface(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .statusBarsPadding()
+                .padding(top = 76.dp),
+            shape = RoundedCornerShape(50),
+            color = Color(0x66000000),
+        ) {
+            Text(
+                text = stringResource(R.string.twofactor_scan_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = Color.White,
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+            )
         }
 
         Row(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-                .padding(bottom = 24.dp),
+                .padding(bottom = 28.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            OutlinedButton(onClick = onManual) {
+            Button(onClick = onManual) {
                 Text(stringResource(R.string.twofactor_scan_manual_entry))
             }
-            TextButton(onClick = onCancel) {
+            OutlinedButton(
+                onClick = onCancel,
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.55f)),
+            ) {
                 Text(stringResource(R.string.twofactor_cancel))
             }
         }
@@ -227,39 +273,72 @@ private fun ManualPasteContent(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 20.dp),
-        verticalArrangement = Arrangement.Center,
+            .navigationBarsPadding(),
     ) {
-        Text(
-            text = stringResource(
-                if (permissionDenied) {
-                    R.string.twofactor_scan_permission_hint
-                } else {
-                    R.string.twofactor_scan_camera_unavailable
-                },
-            ),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(modifier = Modifier.height(16.dp))
-        OutlinedTextField(
-            value = text,
-            onValueChange = { text = it },
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text(stringResource(R.string.twofactor_paste_link)) },
-            placeholder = { Text(stringResource(R.string.twofactor_link_placeholder)) },
-            minLines = 2,
-        )
-        Spacer(modifier = Modifier.height(16.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            TextButton(onClick = onCancel) {
-                Text(stringResource(R.string.twofactor_cancel))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            LumaTopAction(
+                icon = Icons.AutoMirrored.Filled.ArrowBack,
+                contentDescription = stringResource(R.string.twofactor_cancel),
+                onClick = onCancel,
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.twofactor_scan_qr),
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
+                Text(
+                    text = stringResource(R.string.twofactor_scan_manual_entry),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
-            OutlinedButton(
-                onClick = { onPayload(text.trim()) },
-                enabled = text.isNotBlank(),
-            ) {
-                Text(stringResource(R.string.twofactor_scan_manual_parse))
+        }
+
+        LumaCard(
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+            contentPadding = 20.dp,
+        ) {
+            Text(
+                text = stringResource(
+                    if (permissionDenied) {
+                        R.string.twofactor_scan_permission_hint
+                    } else {
+                        R.string.twofactor_scan_camera_unavailable
+                    },
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(modifier = Modifier.height(14.dp))
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text(stringResource(R.string.twofactor_paste_link)) },
+                placeholder = { Text(stringResource(R.string.twofactor_link_placeholder)) },
+                minLines = 3,
+                shape = MaterialTheme.shapes.small,
+            )
+            Spacer(modifier = Modifier.height(14.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedButton(onClick = onCancel, modifier = Modifier.weight(1f)) {
+                    Text(stringResource(R.string.twofactor_cancel))
+                }
+                Button(
+                    onClick = { onPayload(text.trim()) },
+                    enabled = text.isNotBlank(),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(stringResource(R.string.twofactor_scan_manual_parse))
+                }
             }
         }
     }

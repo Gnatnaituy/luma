@@ -24,7 +24,9 @@ app/src/main/java/app/luma/android/
 │   ├── json/JsonCodec.kt         # 骨架层
 │   ├── store/FileStore.kt        # 骨架层
 │   ├── crypto/SecretBox.kt       # 骨架层（Keystore AES-GCM 文件加密）
-│   └── ui/LumaTheme.kt           # 骨架层
+│   └── ui/
+│       ├── LumaTheme.kt          # 骨架层：ColorOS 风格色板/排版/形状
+│       └── LumaComponents.kt     # 骨架层：页面头部、卡片、列表行、图标块、表单、导航
 ├── sync/
 │   ├── SyncModels.kt             # 骨架层：SyncRecord/SyncDataset/SyncEnvelope
 │   ├── MergeEngine.kt            # 骨架层：纯函数合并（协议 §6）
@@ -193,7 +195,7 @@ class SyncClient(pairing: SyncSettingsStore.PairedInfo) {
 
 - 数据模型 + FileStore 持久化 + `SyncableStore` 实现（契约 §3.6）。
 - 服务层（网络/算法移植自 Mac 端 `Sources/Luma/*.swift` 对应文件，解析逻辑保持一致）。
-- Compose UI（Material 3，浅/深色两套，文案全部走 `L10n.t` 或 strings 资源，禁止硬编码中文/英文双份）。
+- Compose UI：统一使用 `core/ui` 的 ColorOS 风格 token 与组件（浅/深色两套，禁止模块自建卡片/标题/配色），文案全部走 `L10n.t` 或 strings 资源，禁止硬编码中文/英文双份。
 - 单元测试：可 JVM 化的纯逻辑（解析器、算法、数据变换）必须测；`docs/fixtures/sync` 中与本模块相关的记录构造/应用也要覆盖。
 
 ### 4.1 日历（feature/calendar）
@@ -214,7 +216,7 @@ class SyncClient(pairing: SyncSettingsStore.PairedInfo) {
 
 ## 5. 整合层
 
-- `MainActivity`：单 Activity + 底部四页（日历 / 股票 / 两步验证 / 传输）+ 设置浮层 + 配对扫码浮层；不单独设 `HomeScreen`，v1 不做四宫格首页。
-- `SettingsScreen`：语言（跟随系统说明）、数据源偏好、局域网同步（配对/状态/手动同步/撤销）、关于。
+- `MainActivity`：单 Activity + 底部悬浮胶囊导航四页（日历 / 股票 / 两步验证 / 传输）+ 设置整页 + 配对扫码整页；二级页（详情/编辑/扫码）隐藏大标题与底部导航，由页面自带返回钮；不单独设 `HomeScreen`，v1 不做四宫格首页。
+- `SettingsScreen`：局域网同步（配对/状态/手动同步/撤销）、两步验证密钥同步开关、版本与同步内容说明。
 - 前台自动同步：`MainActivity` 在 `ON_START` 调 `syncOnce()`；失败静默、状态在设置页可见。
 - 传输通知点击：`PendingIntent` 带 `EXTRA_OPEN_TRANSFER`，`MainActivity` 收到后切到传输页。

@@ -29,6 +29,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -49,9 +50,26 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import app.luma.android.core.l10n.L10n
+import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import app.luma.android.BuildConfig
+import app.luma.android.core.ui.LumaIconTile
+import app.luma.android.core.ui.LumaLetterTile
+import app.luma.android.core.ui.LumaPalette
+import app.luma.android.core.ui.LumaSectionTitle
+import app.luma.android.core.ui.LumaTopAction
 import app.luma.android.core.ui.LumaCard
 import app.luma.android.core.ui.LumaPill
-import app.luma.android.core.ui.LumaSectionTitle
+import app.luma.android.core.ui.LumaTextField
 import app.luma.android.sync.Pairing
 import app.luma.android.sync.PairResult
 import app.luma.android.sync.SyncClient
@@ -75,6 +93,9 @@ import java.util.concurrent.atomic.AtomicBoolean
  * - 未配对：扫 Mac 设置页的二维码（或手动粘贴配对文本）→ POST /v1/pair；
  * - 已配对：显示连接状态与手动同步按钮、自动同步开关、
  *   「同步两步验证密钥」开关（默认关闭，协议 §5）、解除配对。
+ *
+ * 视觉：ColorOS 设置页结构——返回圆钮 + 超大标题，白色大圆角分组卡，
+ * 开关行标题左、开关右，版本等只读信息用浅灰值收尾。
  */
 @Composable
 fun SettingsScreen(
@@ -101,49 +122,72 @@ fun SettingsScreen(
         modifier = modifier
             .fillMaxSize()
             .statusBarsPadding(),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                if (onBack != null) {
+                    LumaTopAction(
+                        icon = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = L10n.t(zh = "返回", en = "Back"),
+                        onClick = onBack,
+                    )
+                }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = L10n.t(zh = "设置", en = "Settings"),
-                        style = MaterialTheme.typography.headlineSmall,
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = MaterialTheme.colorScheme.onBackground,
                     )
                     Text(
                         text = L10n.t(zh = "局域网同步与安全", en = "LAN sync and security"),
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                }
-                if (onBack != null) {
-                    TextButton(onClick = onBack) {
-                        Text(text = L10n.t(zh = "返回", en = "Back"))
-                    }
                 }
             }
         }
 
         item {
-            LumaCard {
-                LumaSectionTitle(
-                    title = L10n.t(zh = "连接状态", en = "Connection"),
-                    subtitle = if (paired) {
-                        settings.paired?.host.orEmpty()
-                    } else {
-                        L10n.t(zh = "尚未与 Mac 配对", en = "Not paired with a Mac yet")
-                    },
-                )
-                Spacer(modifier = Modifier.height(14.dp))
+            LumaCard(contentPadding = 20.dp) {
                 if (!paired) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        LumaIconTile(
+                            icon = Icons.Filled.Share,
+                            container = LumaPalette.Accent,
+                            size = 48.dp,
+                            iconSize = 23.dp,
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = L10n.t(zh = "尚未与 Mac 配对", en = "Not paired with a Mac yet"),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = L10n.t(
+                                    zh = "手机与 Mac 需连接同一 Wi-Fi",
+                                    en = "Phone and Mac must share the same Wi-Fi",
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(14.dp))
                     Text(
                         text = L10n.t(
-                            zh = "在 Mac 端打开「设置 → 局域网同步」，扫描屏幕上的二维码配对。手机需与 Mac 连接同一 Wi-Fi。",
-                            en = "Open Settings → LAN Sync on your Mac and scan the QR code. Join the same Wi-Fi as your Mac first.",
+                            zh = "在 Mac 端打开「设置 → 局域网同步」，扫描屏幕上的二维码即可完成配对。",
+                            en = "Open Settings → LAN Sync on your Mac and scan the QR code shown there.",
                         ),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -160,22 +204,15 @@ fun SettingsScreen(
                             CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                         }
                     }
-                    Spacer(modifier = Modifier.height(12.dp))
-                    OutlinedTextField(
+                    Spacer(modifier = Modifier.height(14.dp))
+                    LumaTextField(
                         value = manualInput,
                         onValueChange = { manualInput = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = {
-                            Text(
-                                text = L10n.t(
-                                    zh = "或粘贴 Mac 设置页的配对文本",
-                                    en = "Or paste the pairing text from your Mac",
-                                ),
-                            )
-                        },
+                        label = L10n.t(
+                            zh = "或粘贴 Mac 设置页的配对文本",
+                            en = "Or paste the pairing text from your Mac",
+                        ),
                         minLines = 3,
-                        enabled = !isPairing,
-                        shape = MaterialTheme.shapes.medium,
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                     OutlinedButton(
@@ -192,9 +229,13 @@ fun SettingsScreen(
                                 scope.launch {
                                     when (val result = pairWithMac(settings, invite)) {
                                         is PairResult.Success -> {
-                                            pairMessage = L10n.t(zh = "配对成功，正在同步…", en = "Paired. Syncing…")
+                                            pairMessage = L10n.t(
+                                                zh = "配对成功，正在同步…",
+                                                en = "Paired. Syncing…",
+                                            )
                                             onPaired()
                                         }
+
                                         is PairResult.Failure -> pairMessage = result.error.message ?: "pair failed"
                                     }
                                     isPairing = false
@@ -206,56 +247,97 @@ fun SettingsScreen(
                         Text(text = L10n.t(zh = "配对", en = "Pair"))
                     }
                 } else {
-                    Text(
-                        text = L10n.t(
-                            zh = "数据在进入前台时自动同步一次，也可以手动触发。",
-                            en = "Data syncs when the app comes to the foreground; you can also sync manually.",
-                        ),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(modifier = Modifier.height(14.dp))
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
-                        Button(onClick = { scope.launch { coordinator.syncOnce() } }) {
-                            Text(text = L10n.t(zh = "立即同步", en = "Sync Now"))
+                        LumaLetterTile(
+                            letter = "M",
+                            container = LumaPalette.Accent,
+                            size = 46.dp,
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = L10n.t(zh = "已配对 Mac", en = "Mac paired"),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = settings.paired?.host.orEmpty(),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        val stateColors = when (syncState) {
+                            is SyncState.Ok -> MaterialTheme.colorScheme.secondaryContainer to
+                                MaterialTheme.colorScheme.onSecondaryContainer
+                            is SyncState.Error -> MaterialTheme.colorScheme.errorContainer to
+                                MaterialTheme.colorScheme.onErrorContainer
+                            else -> MaterialTheme.colorScheme.surfaceVariant to
+                                MaterialTheme.colorScheme.onSurfaceVariant
                         }
                         LumaPill(
                             text = when (val state = syncState) {
-                                is SyncState.Ok -> L10n.t(zh = "上次同步成功", en = "Last sync OK")
-                                is SyncState.Error -> L10n.t(zh = "同步失败", en = "Sync failed")
-                                is SyncState.Unpaired -> L10n.t(zh = "未配对", en = "Not paired")
+                                is SyncState.Ok -> L10n.t(zh = "已同步", en = "Synced")
+                                is SyncState.Error -> L10n.t(zh = "同步失败", en = "Failed")
+                                is SyncState.Unpaired -> L10n.t(zh = "未配对", en = "Unpaired")
                                 else -> L10n.t(zh = "空闲", en = "Idle")
                             },
+                            container = stateColors.first,
+                            contentColor = stateColors.second,
                         )
                     }
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Button(
+                            onClick = { scope.launch { coordinator.syncOnce() } },
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text(text = L10n.t(zh = "立即同步", en = "Sync Now"))
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                settings.clearPaired()
+                                pairMessage = L10n.t(zh = "已解除配对", en = "Unpaired")
+                            },
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text(
+                                text = L10n.t(zh = "解除配对", en = "Unpair"),
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        }
+                    }
                     if (syncState is SyncState.Error) {
-                        Spacer(modifier = Modifier.height(8.dp))
+                        Spacer(modifier = Modifier.height(10.dp))
                         Text(
                             text = (syncState as SyncState.Error).reason,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.error,
                         )
                     }
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(1.dp)
+                            .background(MaterialTheme.colorScheme.outlineVariant),
+                    )
                     SettingToggle(
                         title = L10n.t(zh = "前台自动同步", en = "Auto-sync in foreground"),
-                        subtitle = L10n.t(zh = "打开期间每 5 分钟同步一次", en = "Sync every 5 minutes while enabled"),
+                        subtitle = L10n.t(
+                            zh = "打开期间每 5 分钟同步一次",
+                            en = "Sync every 5 minutes while enabled",
+                        ),
                         checked = autoSync,
                         onCheckedChange = {
                             autoSync = it
                             settings.autoSyncEnabled = it
                         },
                     )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    OutlinedButton(onClick = {
-                        settings.clearPaired()
-                        pairMessage = L10n.t(zh = "已解除配对", en = "Unpaired")
-                    }) {
-                        Text(text = L10n.t(zh = "解除配对", en = "Unpair"))
-                    }
                 }
 
                 AnimatedVisibility(
@@ -267,24 +349,26 @@ fun SettingsScreen(
                         text = pairMessage,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 10.dp),
+                        modifier = Modifier.padding(top = 12.dp),
                     )
                 }
             }
         }
 
         item {
-            LumaCard {
-                LumaSectionTitle(
-                    title = L10n.t(zh = "两步验证密钥", en = "Two-factor secrets"),
-                    subtitle = L10n.t(zh = "默认不同步，只在本机加密保存", en = "Off by default; stored encrypted on this device"),
+            LumaCard(contentPadding = 20.dp) {
+                Text(
+                    text = L10n.t(zh = "同步与安全", en = "Sync and security"),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(4.dp))
                 SettingToggle(
                     title = L10n.t(zh = "同步两步验证密钥", en = "Sync two-factor secrets"),
                     subtitle = L10n.t(
-                        zh = "打开后，密钥会加密传输到已配对的 Mac，可随时关闭。",
-                        en = "When enabled, secrets sync to your paired Mac in encrypted form. Can be turned off anytime.",
+                        zh = "默认不同步，只在本机加密保存；打开后密钥会加密传输到已配对的 Mac。",
+                        en = "Off by default and stored encrypted on this device. When on, secrets sync to your paired Mac encrypted.",
                     ),
                     checked = syncSecrets,
                     onCheckedChange = {
@@ -296,10 +380,51 @@ fun SettingsScreen(
         }
 
         item {
+            LumaCard(contentPadding = 20.dp) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = L10n.t(zh = "版本号", en = "Version"),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = "Luma for Android",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Text(
+                        text = BuildConfig.VERSION_NAME,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Spacer(modifier = Modifier.height(14.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(1.dp)
+                        .background(MaterialTheme.colorScheme.outlineVariant),
+                )
+                Spacer(modifier = Modifier.height(14.dp))
+                Text(
+                    text = L10n.t(
+                        zh = "同步内容：日历事件、股票自选与两步验证账户；行情数据两端各自获取。",
+                        en = "Synced: calendar events, stock watchlist, and two-factor accounts. Market data is fetched on each device.",
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
+        item {
             Text(
                 text = L10n.t(
-                    zh = "同步内容：日历事件、股票自选与两步验证账户；行情数据两端各自获取。",
-                    en = "Synced: calendar events, stock watchlist, and two-factor accounts. Market data is fetched on each device.",
+                    zh = "所有同步流量仅在你的局域网内传输，并使用配对时协商的密钥加密。",
+                    en = "All sync traffic stays on your LAN and is encrypted with the key agreed during pairing.",
                 ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -375,23 +500,38 @@ fun PairingScanScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
-                .padding(horizontal = 8.dp, vertical = 4.dp),
+                .padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            TextButton(onClick = onBack) {
-                Text(text = L10n.t(zh = "返回", en = "Back"))
-            }
-            Text(
-                text = L10n.t(zh = "扫描 Mac 配对码", en = "Scan the Mac pairing code"),
-                style = MaterialTheme.typography.titleMedium,
+            LumaTopAction(
+                icon = Icons.AutoMirrored.Filled.ArrowBack,
+                contentDescription = L10n.t(zh = "返回", en = "Back"),
+                onClick = onBack,
             )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = L10n.t(zh = "扫描配对码", en = "Scan Pairing Code"),
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
+                Text(
+                    text = L10n.t(zh = "对准 Mac 设置页的二维码", en = "Point at the QR code on your Mac"),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
 
         resultMessage?.let { message ->
             Text(
                 text = message,
                 style = MaterialTheme.typography.bodyMedium,
-                color = if (resultIsSuccess) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                color = if (resultIsSuccess) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.error
+                },
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp, vertical = 8.dp),
@@ -399,75 +539,109 @@ fun PairingScanScreen(
         }
 
         if (hasCameraPermission && !manualMode) {
-            // attempt 变化时整块重建：相机重绑 + 去重闸重置。
-            androidx.compose.runtime.key(attempt) {
-                QrScanArea(
-                    onPayload = { payload ->
-                        val invite = Pairing.parse(payload)
-                        if (invite == null) {
-                            resultIsSuccess = false
-                            resultMessage = L10n.t(zh = "二维码不是 Luma 配对码", en = "Not a Luma pairing code")
-                            attempt++
-                        } else {
-                            pairWith(invite)
-                        }
-                    },
-                    onManual = { manualMode = true },
-                )
-            }
-            TextButton(onClick = { manualMode = true }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                Text(text = L10n.t(zh = "相机不可用？手动输入配对信息", en = "No camera? Enter pairing info manually"))
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                androidx.compose.runtime.key(attempt) {
+                    QrScanArea(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                            .clip(RoundedCornerShape(28.dp)),
+                        onPayload = { payload ->
+                            val invite = Pairing.parse(payload)
+                            if (invite == null) {
+                                resultIsSuccess = false
+                                resultMessage = L10n.t(
+                                    zh = "二维码不是 Luma 配对码",
+                                    en = "Not a Luma pairing code",
+                                )
+                                attempt++
+                            } else {
+                                pairWith(invite)
+                            }
+                        },
+                        onManual = { manualMode = true },
+                    )
+                }
+                OutlinedButton(
+                    onClick = { manualMode = true },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = L10n.t(
+                            zh = "相机不可用？手动输入配对信息",
+                            en = "No camera? Enter pairing info manually",
+                        ),
+                    )
+                }
             }
         } else {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp),
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                if (!hasCameraPermission) {
+                LumaCard(contentPadding = 20.dp) {
+                    if (!hasCameraPermission) {
+                        Text(
+                            text = L10n.t(
+                                zh = "相机权限未授予。可以重新授权，或直接粘贴 Mac 设置页展示的配对文本。",
+                                en = "Camera permission was denied. Grant it again, or paste the pairing text shown on your Mac.",
+                            ),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Button(
+                            onClick = {
+                                permissionLauncher.launch(android.Manifest.permission.CAMERA)
+                            },
+                        ) {
+                            Text(text = L10n.t(zh = "重新授权相机", en = "Grant Camera Access"))
+                        }
+                        Spacer(modifier = Modifier.height(16.dp))
+                    }
                     Text(
                         text = L10n.t(
-                            zh = "相机权限未授予。可以点击下方按钮重新授权，或直接粘贴 Mac 设置页展示的配对文本。",
-                            en = "Camera permission was denied. Retry below, or paste the pairing text shown on your Mac.",
+                            zh = "粘贴 Mac 设置页「手动输入」展示的配对文本（地址与密钥），或完整 luma:// 链接。",
+                            en = "Paste the manual pairing text (address and key) or the full luma:// link.",
                         ),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Button(onClick = { permissionLauncher.launch(android.Manifest.permission.CAMERA) }) {
-                        Text(text = L10n.t(zh = "重新授权相机", en = "Grant Camera Access"))
+                    Spacer(modifier = Modifier.height(12.dp))
+                    LumaTextField(
+                        value = manualInput,
+                        onValueChange = { manualInput = it },
+                        label = L10n.t(zh = "配对文本", en = "Pairing text"),
+                        minLines = 3,
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Button(
+                        onClick = {
+                            val invite = parseManualPairingText(manualInput)
+                            if (invite == null) {
+                                resultIsSuccess = false
+                                resultMessage = L10n.t(
+                                    zh = "配对文本无法识别",
+                                    en = "Unrecognized pairing text",
+                                )
+                            } else {
+                                pairWith(invite)
+                            }
+                        },
+                        enabled = manualInput.isNotBlank() && !isPairing,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(text = L10n.t(zh = "配对", en = "Pair"))
                     }
-                }
-
-                Text(
-                    text = L10n.t(
-                        zh = "粘贴 Mac 设置页「手动输入」展示的配对文本（地址与密钥），或完整 luma:// 链接。",
-                        en = "Paste the manual pairing text shown on your Mac (address and key), or the full luma:// link.",
-                    ),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                OutlinedTextField(
-                    value = manualInput,
-                    onValueChange = { manualInput = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text(text = L10n.t(zh = "配对文本", en = "Pairing text")) },
-                    minLines = 3,
-                    enabled = !isPairing,
-                )
-                Button(
-                    onClick = {
-                        val invite = parseManualPairingText(manualInput)
-                        if (invite == null) {
-                            resultIsSuccess = false
-                            resultMessage = L10n.t(zh = "配对文本无法识别", en = "Unrecognized pairing text")
-                        } else {
-                            pairWith(invite)
-                        }
-                    },
-                    enabled = manualInput.isNotBlank() && !isPairing,
-                ) {
-                    Text(text = L10n.t(zh = "配对", en = "Pair"))
                 }
             }
         }
@@ -506,6 +680,7 @@ internal fun parseManualPairingText(text: String): Pairing.Invite? {
  *  绑定在「provider 与 PreviewView 都就绪」后进行，避免表面提供者未挂上导致的黑屏。 */
 @Composable
 private fun QrScanArea(
+    modifier: Modifier = Modifier,
     onPayload: (String) -> Unit,
     onManual: () -> Unit,
 ) {
@@ -566,11 +741,25 @@ private fun QrScanArea(
         LaunchedEffect(Unit) { onManual() }
     }
 
-    Box(modifier = Modifier.fillMaxWidth().height(360.dp)) {
+    Box(modifier = modifier) {
         AndroidView(
             factory = { ctx -> PreviewView(ctx).also { view -> previewView = view } },
             modifier = Modifier.fillMaxSize(),
         )
+        Surface(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 18.dp),
+            shape = RoundedCornerShape(50),
+            color = Color(0xCC000000),
+        ) {
+            Text(
+                text = L10n.t(zh = "将二维码放入取景框", en = "Place the QR code in view"),
+                style = MaterialTheme.typography.labelMedium,
+                color = Color.White,
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+            )
+        }
     }
 }
 
@@ -592,7 +781,7 @@ private fun decodeQr(reader: MultiFormatReader, image: ImageProxy): String? {
     }
 }
 
-/** 设置行开关。 */
+/** ColorOS 设置行开关：标题/说明左，开关右。 */
 @Composable
 private fun SettingToggle(
     title: String,
@@ -601,19 +790,30 @@ private fun SettingToggle(
     onCheckedChange: (Boolean) -> Unit,
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            Text(text = title, style = MaterialTheme.typography.bodyLarge)
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+        )
     }
 }
 

@@ -1,10 +1,10 @@
 package app.luma.android.core.ui
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
@@ -12,125 +12,145 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.shape.RoundedCornerShape
 
 /**
- * Luma Material 3 主题（契约：骨架层 ui）。
+ * Luma 主题（契约：骨架层 ui）。
  *
- * 视觉方向：深色是「近黑 + 冷蓝光晕」，浅色是「冷白 + 淡蓝天光」；
- * 主色蓝、辅助青、第三色琥珀，只在这套主题里定义，功能模块不得另起炉灶。
+ * 视觉方向对齐 ColorOS / OPPO 系统文件管理：
+ * 中性浅灰底 + 纯白大圆角卡片 + 超大标题与数字 + 高饱和圆角图标块。
+ * 不使用渐变、光晕、描边卡片；层级只靠底色与留白表达。
+ *
+ * 功能模块不得另起一套色板，所有语义色从这里取。
  */
 object LumaPalette {
-    val Accent = Color(0xFF5B8CFF)
-    val AccentSoft = Color(0xFF9DBBFF)
-    val Teal = Color(0xFF35D0BA)
-    val Amber = Color(0xFFFFB35C)
-    val Rose = Color(0xFFFF6B8A)
+    /** 主色（OPPO 蓝）。保留 Accent 旧名以兼容已有模块。 */
+    val Accent = Color(0xFF1F6BFF)
+    val AccentSoft = Color(0xFFDCE8FF)
+
+    val Blue = Accent
+    val Teal = Color(0xFF12B5A5)
+    val Green = Color(0xFF23B26D)
+    val Amber = Color(0xFFFFA61A)
+    val Orange = Color(0xFFFF8A3D)
+    val Rose = Color(0xFFFF5A6E)
+    val Red = Color(0xFFF03B45)
+    val Purple = Color(0xFF8B5CF6)
+    val Brown = Color(0xFFA0744F)
+    val Cyan = Color(0xFF2FA8E8)
+    val Pink = Color(0xFFFF6FA5)
+    val Slate = Color(0xFF64748B)
 }
 
-private val LumaDarkColors = darkColorScheme(
+/** ColorOS 风格配色（浅色）。 */
+private val LumaLightColors = lightColorScheme(
     primary = LumaPalette.Accent,
-    onPrimary = Color(0xFF07101F),
-    primaryContainer = Color(0xFF1B2C50),
-    onPrimaryContainer = Color(0xFFD9E4FF),
-    inversePrimary = Color(0xFF2C62D9),
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFFE7F0FF),
+    onPrimaryContainer = Color(0xFF0A2B63),
+    inversePrimary = Color(0xFF8FB4FF),
     secondary = LumaPalette.Teal,
-    onSecondary = Color(0xFF04201C),
-    secondaryContainer = Color(0xFF0F3B35),
-    onSecondaryContainer = Color(0xFFB8F5EC),
+    onSecondary = Color.White,
+    secondaryContainer = Color(0xFFDDF7F4),
+    onSecondaryContainer = Color(0xFF033A35),
     tertiary = LumaPalette.Amber,
-    onTertiary = Color(0xFF241404),
-    tertiaryContainer = Color(0xFF3E2A10),
-    onTertiaryContainer = Color(0xFFFFE2BF),
-    background = Color(0xFF0B0E14),
-    onBackground = Color(0xFFE9EDF5),
-    surface = Color(0xFF11151D),
-    onSurface = Color(0xFFE9EDF5),
-    surfaceVariant = Color(0xFF1A202B),
-    onSurfaceVariant = Color(0xFFA6AFBF),
-    surfaceTint = LumaPalette.Accent,
-    inverseSurface = Color(0xFFE9EDF5),
-    inverseOnSurface = Color(0xFF1A202B),
-    error = Color(0xFFFF7373),
-    onError = Color(0xFF1F0505),
-    errorContainer = Color(0xFF4A1515),
-    onErrorContainer = Color(0xFFFFD9D9),
-    outline = Color(0xFF3A4351),
-    outlineVariant = Color(0xFF252C38),
-    scrim = Color(0xFF000000),
-    surfaceBright = Color(0xFF202736),
-    surfaceDim = Color(0xFF0B0E14),
-    surfaceContainerLowest = Color(0xFF080A10),
-    surfaceContainerLow = Color(0xFF0F131A),
-    surfaceContainer = Color(0xFF141923),
-    surfaceContainerHigh = Color(0xFF1A202B),
-    surfaceContainerHighest = Color(0xFF202736),
+    onTertiary = Color.White,
+    tertiaryContainer = Color(0xFFFFF1D9),
+    onTertiaryContainer = Color(0xFF3D2700),
+    background = Color(0xFFF2F3F5),
+    onBackground = Color(0xFF0C0C0F),
+    surface = Color(0xFFFFFFFF),
+    onSurface = Color(0xFF0C0C0F),
+    surfaceVariant = Color(0xFFF4F5F7),
+    onSurfaceVariant = Color(0xFF8A8A90),
+    surfaceTint = Color.Transparent,
+    inverseSurface = Color(0xFF16161A),
+    inverseOnSurface = Color(0xFFF7F7F8),
+    error = Color(0xFFE5484D),
+    onError = Color.White,
+    errorContainer = Color(0xFFFFE9EA),
+    onErrorContainer = Color(0xFF5C0A0D),
+    outline = Color(0xFFC4C4CA),
+    outlineVariant = Color(0xFFEDEEF1),
+    scrim = Color(0x99000000),
+    surfaceBright = Color(0xFFFFFFFF),
+    surfaceDim = Color(0xFFF2F3F5),
+    surfaceContainerLowest = Color(0xFFFFFFFF),
+    surfaceContainerLow = Color(0xFFFAFAFB),
+    surfaceContainer = Color(0xFFFFFFFF),
+    surfaceContainerHigh = Color(0xFFFFFFFF),
+    surfaceContainerHighest = Color(0xFFF4F5F7),
 )
 
-private val LumaLightColors = lightColorScheme(
-    primary = Color(0xFF2C62D9),
-    onPrimary = Color.White,
-    primaryContainer = Color(0xFFDDE6FF),
-    onPrimaryContainer = Color(0xFF0A1B3D),
-    inversePrimary = LumaPalette.Accent,
-    secondary = Color(0xFF0E8C7E),
-    onSecondary = Color.White,
-    secondaryContainer = Color(0xFFC8F4EC),
-    onSecondaryContainer = Color(0xFF04302A),
-    tertiary = Color(0xFF9A5B00),
-    onTertiary = Color.White,
-    tertiaryContainer = Color(0xFFFFE2BF),
-    onTertiaryContainer = Color(0xFF2E1A00),
-    background = Color(0xFFF5F7FC),
-    onBackground = Color(0xFF141922),
-    surface = Color(0xFFFFFFFF),
-    onSurface = Color(0xFF141922),
-    surfaceVariant = Color(0xFFE7ECF5),
-    onSurfaceVariant = Color(0xFF505A6B),
-    surfaceTint = Color(0xFF2C62D9),
-    inverseSurface = Color(0xFF141922),
-    inverseOnSurface = Color(0xFFF5F7FC),
-    error = Color(0xFFB3261E),
-    onError = Color.White,
-    errorContainer = Color(0xFFFFDAD6),
-    onErrorContainer = Color(0xFF410002),
-    outline = Color(0xFF737D8C),
-    outlineVariant = Color(0xFFD8E0EC),
-    scrim = Color(0xFF000000),
-    surfaceBright = Color(0xFFFFFFFF),
-    surfaceDim = Color(0xFFE9EEF7),
-    surfaceContainerLowest = Color(0xFFFFFFFF),
-    surfaceContainerLow = Color(0xFFF8FAFE),
-    surfaceContainer = Color(0xFFF1F4FA),
-    surfaceContainerHigh = Color(0xFFEAEFF8),
-    surfaceContainerHighest = Color(0xFFE2E8F3),
+/** ColorOS 风格配色（深色）：纯黑底 + 炭灰卡片。 */
+private val LumaDarkColors = darkColorScheme(
+    primary = Color(0xFF6C9BFF),
+    onPrimary = Color(0xFF00184A),
+    primaryContainer = Color(0xFF16305F),
+    onPrimaryContainer = Color(0xFFD8E5FF),
+    inversePrimary = Color(0xFF2C62D9),
+    secondary = Color(0xFF4FD1C5),
+    onSecondary = Color(0xFF00201D),
+    secondaryContainer = Color(0xFF0E3D39),
+    onSecondaryContainer = Color(0xFFBDF4EE),
+    tertiary = Color(0xFFFFC45C),
+    onTertiary = Color(0xFF322000),
+    tertiaryContainer = Color(0xFF4A3208),
+    onTertiaryContainer = Color(0xFFFFE6B8),
+    background = Color(0xFF000000),
+    onBackground = Color(0xFFF3F3F5),
+    surface = Color(0xFF1A1A1E),
+    onSurface = Color(0xFFF3F3F5),
+    surfaceVariant = Color(0xFF25252A),
+    onSurfaceVariant = Color(0xFF9A9AA1),
+    surfaceTint = Color.Transparent,
+    inverseSurface = Color(0xFFF3F3F5),
+    inverseOnSurface = Color(0xFF1A1A1E),
+    error = Color(0xFFFF6B6B),
+    onError = Color(0xFF3A0507),
+    errorContainer = Color(0xFF4A1417),
+    onErrorContainer = Color(0xFFFFD9DA),
+    outline = Color(0xFF4A4A51),
+    outlineVariant = Color(0xFF2C2C31),
+    scrim = Color(0xCC000000),
+    surfaceBright = Color(0xFF2A2A2F),
+    surfaceDim = Color(0xFF000000),
+    surfaceContainerLowest = Color(0xFF0C0C0F),
+    surfaceContainerLow = Color(0xFF161619),
+    surfaceContainer = Color(0xFF1A1A1E),
+    surfaceContainerHigh = Color(0xFF202024),
+    surfaceContainerHighest = Color(0xFF2A2A2F),
 )
 
 private val LumaShapes = Shapes(
-    extraSmall = RoundedCornerShape(8.dp),
-    small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(18.dp),
-    large = RoundedCornerShape(24.dp),
+    extraSmall = RoundedCornerShape(10.dp),
+    small = RoundedCornerShape(14.dp),
+    medium = RoundedCornerShape(20.dp),
+    large = RoundedCornerShape(28.dp),
     extraLarge = RoundedCornerShape(32.dp),
 )
 
+/** ColorOS 式排版：标题重、字号大、字距紧；正文轻，层级靠字号与灰度拉开。 */
 private val LumaTypography: Typography = Typography().let { base ->
     base.copy(
-        headlineSmall = base.headlineSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp),
-        titleLarge = base.titleLarge.copy(fontWeight = FontWeight.SemiBold, letterSpacing = (-0.2).sp),
+        displayLarge = base.displayLarge.copy(fontWeight = FontWeight.ExtraBold, letterSpacing = (-1.4).sp),
+        displayMedium = base.displayMedium.copy(fontWeight = FontWeight.ExtraBold, letterSpacing = (-1.0).sp),
+        displaySmall = base.displaySmall.copy(fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.8).sp),
+        headlineLarge = base.headlineLarge.copy(fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.8).sp),
+        headlineMedium = base.headlineMedium.copy(fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.6).sp),
+        headlineSmall = base.headlineSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = (-0.4).sp),
+        titleLarge = base.titleLarge.copy(fontWeight = FontWeight.Bold, letterSpacing = (-0.2).sp),
         titleMedium = base.titleMedium.copy(fontWeight = FontWeight.SemiBold),
         titleSmall = base.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-        bodyLarge = base.bodyLarge.copy(lineHeight = 24.sp),
+        bodyLarge = base.bodyLarge.copy(lineHeight = 23.sp),
         bodyMedium = base.bodyMedium.copy(lineHeight = 20.sp),
+        bodySmall = base.bodySmall.copy(lineHeight = 17.sp),
         labelLarge = base.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-        labelMedium = base.labelMedium.copy(fontWeight = FontWeight.Medium, letterSpacing = 0.3.sp),
-        labelSmall = base.labelSmall.copy(fontWeight = FontWeight.Medium, letterSpacing = 0.4.sp),
+        labelMedium = base.labelMedium.copy(fontWeight = FontWeight.Medium, letterSpacing = 0.1.sp),
+        labelSmall = base.labelSmall.copy(fontWeight = FontWeight.Medium, letterSpacing = 0.2.sp),
     )
 }
 
@@ -144,49 +164,14 @@ fun LumaTheme(content: @Composable () -> Unit) {
     )
 }
 
-/** 全局背景：垂直渐变 + 两团很淡的强调色光晕，作为所有页面的底。 */
+/** 全局底色：ColorOS 是纯平的中性灰（深色为纯黑），不需要渐变或光晕。 */
 @Composable
 fun LumaBackground(
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val dark = isSystemInDarkTheme()
-    val scheme = MaterialTheme.colorScheme
-    val top = if (dark) Color(0xFF0C0F16) else Color(0xFFF8FAFF)
-    val bottom = if (dark) Color(0xFF090B11) else Color(0xFFEEF3FC)
     Box(
-        modifier = modifier.background(Brush.verticalGradient(listOf(top, bottom))),
-    ) {
-        Canvas(modifier = Modifier.matchParentSize()) {
-            val primaryCenter = Offset(size.width * 0.86f, size.height * 0.06f)
-            val primaryRadius = size.width * 0.9f
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        scheme.primary.copy(alpha = if (dark) 0.20f else 0.16f),
-                        Color.Transparent,
-                    ),
-                    center = primaryCenter,
-                    radius = primaryRadius,
-                ),
-                radius = primaryRadius,
-                center = primaryCenter,
-            )
-            val secondaryCenter = Offset(size.width * 0.06f, size.height * 0.82f)
-            val secondaryRadius = size.width * 0.75f
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        scheme.secondary.copy(alpha = if (dark) 0.10f else 0.09f),
-                        Color.Transparent,
-                    ),
-                    center = secondaryCenter,
-                    radius = secondaryRadius,
-                ),
-                radius = secondaryRadius,
-                center = secondaryCenter,
-            )
-        }
-        content()
-    }
+        modifier = modifier.background(MaterialTheme.colorScheme.background),
+        content = content,
+    )
 }
