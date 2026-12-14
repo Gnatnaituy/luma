@@ -514,7 +514,9 @@ private fun StockToolbar(model: StocksModel) {
                                 performAdd(suggestions.firstOrNull()?.symbol ?: query)
                             },
                             enabled = query.isNotBlank() && !model.isBusy,
-                            modifier = Modifier.size(32.dp),
+                            modifier = Modifier
+                                .size(32.dp)
+                                .clip(CircleShape),
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.Add,
@@ -601,8 +603,10 @@ private fun SuggestionRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .padding(horizontal = 4.dp, vertical = 1.dp)
+                .clip(RoundedCornerShape(16.dp))
                 .clickable(onClick = onClick)
-                .padding(horizontal = 14.dp, vertical = 7.dp),
+                .padding(start = 10.dp, end = 10.dp, top = 6.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -754,8 +758,10 @@ private fun StockListRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .padding(horizontal = 4.dp, vertical = 1.dp)
+                .clip(RoundedCornerShape(16.dp))
                 .clickable(onClick = onClick)
-                .padding(start = 14.dp, end = 14.dp, top = 9.dp, bottom = 9.dp),
+                .padding(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {

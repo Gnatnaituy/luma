@@ -327,7 +327,9 @@ private fun MonthCard(
             Surface(
                 shape = RoundedCornerShape(50),
                 color = MaterialTheme.colorScheme.surfaceVariant,
-                modifier = Modifier.clickable(onClick = onToday),
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .clickable(onClick = onToday),
             ) {
                 Text(
                     text = stringResource(R.string.calendar_today),
@@ -671,8 +673,8 @@ private fun DaySummaryStrip(
 @Composable
 private fun EmptyEventsCard(onAdd: () -> Unit) {
     LumaCard(
-        modifier = Modifier.clickable(onClick = onAdd),
         contentPadding = 12.dp,
+        onClick = onAdd,
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -720,8 +722,10 @@ private fun EventRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .padding(horizontal = 4.dp, vertical = 1.dp)
+                .clip(RoundedCornerShape(16.dp))
                 .clickable(onClick = onEdit)
-                .padding(start = 14.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+                .padding(start = 10.dp, end = 0.dp, top = 7.dp, bottom = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             LumaIconTile(
@@ -750,7 +754,12 @@ private fun EventRow(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            IconButton(onClick = onDelete, modifier = Modifier.size(32.dp)) {
+            IconButton(
+                onClick = onDelete,
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(CircleShape),
+            ) {
                 Icon(
                     imageVector = Icons.Filled.Delete,
                     contentDescription = stringResource(R.string.calendar_delete),

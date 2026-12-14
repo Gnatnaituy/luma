@@ -628,8 +628,10 @@ private fun RecordRow(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .fillMaxWidth()
+                .padding(horizontal = 4.dp, vertical = 1.dp)
+                .clip(RoundedCornerShape(16.dp))
                 .clickable(onClick = onOpen)
-                .padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
+                .padding(start = 10.dp, end = 2.dp, top = 7.dp, bottom = 7.dp),
         ) {
             LumaIconTile(
                 icon = if (received) Icons.Filled.KeyboardArrowDown else Icons.Filled.KeyboardArrowUp,
@@ -667,7 +669,12 @@ private fun RecordRow(
                         )
                     }
                 }
-                IconButton(onClick = onShare, modifier = Modifier.size(32.dp)) {
+                IconButton(
+                    onClick = onShare,
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(CircleShape),
+                ) {
                     Icon(
                         imageVector = Icons.Filled.Share,
                         contentDescription = stringResource(R.string.transfer_direction_received),

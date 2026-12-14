@@ -132,17 +132,30 @@ fun LumaTopAction(
 
 // ---------------------------------------------------------------- 卡片
 
-/** 白色大圆角卡片：不描边、不投影。 */
+/**
+ * 白色大圆角卡片：不描边、不投影。
+ * 需要整卡可点时传 [onClick]——水波纹会先按卡片圆角裁切，不会出现直角高亮。
+ */
 @Composable
 fun LumaCard(
     modifier: Modifier = Modifier,
     contentPadding: Dp = 14.dp,
     color: Color = MaterialTheme.colorScheme.surface,
+    onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val shape = MaterialTheme.shapes.large
     Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
+        modifier = modifier
+            .fillMaxWidth()
+            .then(
+                if (onClick != null) {
+                    Modifier.clip(shape).clickable(onClick = onClick)
+                } else {
+                    Modifier
+                },
+            ),
+        shape = shape,
         color = color,
     ) {
         Column(
@@ -379,7 +392,7 @@ fun LumaSectionTitle(
     }
 }
 
-/** 胶囊标签。 */
+/** 胶囊标签；传 [onClick] 时可点，水波纹按胶囊圆角裁切。 */
 @Composable
 fun LumaPill(
     text: String,
@@ -387,10 +400,14 @@ fun LumaPill(
     icon: ImageVector? = null,
     container: Color = MaterialTheme.colorScheme.surfaceVariant,
     contentColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    onClick: (() -> Unit)? = null,
 ) {
+    val shape = RoundedCornerShape(50)
     Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(50),
+        modifier = modifier.then(
+            if (onClick != null) Modifier.clip(shape).clickable(onClick = onClick) else Modifier,
+        ),
+        shape = shape,
         color = container,
     ) {
         Row(
@@ -434,10 +451,9 @@ fun LumaStatCard(
     onClick: (() -> Unit)? = null,
 ) {
     LumaCard(
-        modifier = modifier.then(
-            if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier,
-        ),
-        contentPadding = 20.dp,
+        modifier = modifier,
+        contentPadding = 14.dp,
+        onClick = onClick,
     ) {
         Text(
             text = label,

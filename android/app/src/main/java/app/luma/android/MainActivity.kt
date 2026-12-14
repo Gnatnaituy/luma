@@ -49,6 +49,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -338,6 +339,8 @@ private fun LumaBottomBar(tab: HomeTab, onSelectTab: (HomeTab) -> Unit) {
                     Column(
                         modifier = Modifier
                             .weight(1f)
+                            .padding(horizontal = 2.dp)
+                            .clip(RoundedCornerShape(22.dp))
                             .clickable { onSelectTab(item) }
                             .padding(vertical = 5.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,

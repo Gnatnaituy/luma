@@ -210,7 +210,7 @@ fun TwoFactorScreen(
                                                 R.string.twofactor_hide_codes
                                             },
                                         ),
-                                        modifier = Modifier.clickable {
+                                        onClick = {
                                             prefs.hidesCodes = !hidesCodes
                                             revision++
                                         },
@@ -430,8 +430,10 @@ private fun AccountRow(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .padding(horizontal = 4.dp, vertical = 1.dp)
+                .clip(RoundedCornerShape(16.dp))
                 .clickable(enabled = code != null, onClick = onCopy)
-                .padding(start = 14.dp, end = 8.dp, top = 9.dp, bottom = 9.dp),
+                .padding(start = 10.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 LumaLetterTile(
@@ -464,7 +466,9 @@ private fun AccountRow(
                 Box {
                     IconButton(
                         onClick = { menuOpen = true },
-                        modifier = Modifier.size(28.dp),
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(CircleShape),
                     ) {
                         Icon(
                             imageVector = Icons.Filled.MoreVert,
