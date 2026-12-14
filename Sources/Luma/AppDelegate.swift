@@ -48,6 +48,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var panelSizing = LauncherPanelSizing()
     private var panelMinimumHeight: CGFloat = 270
     private let launcherSession = LauncherSession()
+    private let serviceProvider = LumaServiceProvider()
+    private var pendingURLCommand: LumaURLCommand?
     private var isUserResizingPanel = false
     private var isShowingPastePermissionAlert = false
     private var cancellables = Set<AnyCancellable>()
@@ -56,6 +58,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         installCalendarNotificationBridge()
         configureApplicationIcon()
         NSApp.setActivationPolicy(.accessory)
+        installServices()
         model.recentDisplayMode = applicationSettings.recentSearchDisplayMode
         buildPanel()
         applicationSettings.applyHandler = { [weak self] isVisible in
@@ -99,6 +102,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         showPanel()
         hasCompletedLaunch = true
         presentPendingCalendarReminder()
+        processPendingURLCommand()
+    }
+
+    private func installServices() {
+        NSApp.servicesProvider = serviceProvider
+        serviceProvider.onTranslate = { [weak self] text in
+            DispatchQueue.main.async {
+                self?.translateWithLuma(text)
+            }
+        }
+        serviceProvider.onSend = { [weak self] files, text in
+            DispatchQueue.main.async {
+                self?.sendToPhone(files: files, text: text)
+            }
+        }
     }
 
     /// 通知代理需要在启动早期安装，否则「点击通知启动 Luma」的响应拿不到。
@@ -165,6 +183,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         var unreadable: [String] = []
 
         for url in urls {
+            if url.scheme?.lowercased() == "luma" {
+                handleLumaURL(url)
+                continue
+            }
             guard let result = TwoFactorImporter.importFromExportFile(url) else {
                 unreadable.append(url.lastPathComponent)
                 continue
@@ -186,6 +208,96 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             ))
         }
         presentTwoFactorImportResult(lines.joined(separator: "\n"))
+    }
+
+    private func handleLumaURL(_ url: URL) {
+        guard let command = LumaURLCommand.parse(url) else { return }
+        if !hasCompletedLaunch {
+            pendingURLCommand = command
+            return
+        }
+        execute(command)
+    }
+
+    private func processPendingURLCommand() {
+        guard let command = pendingURLCommand else { return }
+        pendingURLCommand = nil
+        execute(command)
+    }
+
+    private func execute(_ command: LumaURLCommand) {
+        switch command {
+        case .translate(let text):
+            translateWithLuma(text)
+        case .send(let text):
+            sendToPhone(files: [], text: text)
+        case .openPlugin(let plugin):
+            showPanel()
+            model.openPlugin(plugin)
+        }
+    }
+
+    private func translateWithLuma(_ text: String) {
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        if !hasCompletedLaunch {
+            pendingURLCommand = .translate(text: text)
+            return
+        }
+        showPanel()
+        model.openPlugin(.translate, input: text)
+    }
+
+    private func sendToPhone(files: [URL], text: String?) {
+        let trimmedText = text?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let hasText = !(trimmedText ?? "").isEmpty
+        guard !files.isEmpty || hasText else { return }
+        let targets = transferManager.sendTargets
+        guard let target = targets.first(where: { $0.isOnline }) ?? targets.first else {
+            showPanel()
+            model.openPlugin(.transfer)
+            presentMessage(
+                L10n.text("还没有配对的手机", "No Paired Phone Yet"),
+                L10n.text(
+                    "请先在「设置 → 局域网同步」里与 Android 端配对，然后再发送。",
+                    "Pair with the Android app in Settings → LAN Sync first."
+                )
+            )
+            return
+        }
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            var sentCount = 0
+            for file in files {
+                if await self.transferManager.send(fileURL: file, to: target) { sentCount += 1 }
+            }
+            if hasText, let trimmedText {
+                if await self.transferManager.send(text: trimmedText, to: target) { sentCount += 1 }
+            }
+            let total = files.count + (hasText ? 1 : 0)
+            if sentCount < total {
+                self.presentMessage(
+                    L10n.text("发送未完成", "Send Incomplete"),
+                    L10n.text(
+                        "已发送 \(sentCount)/\(total) 项，请打开文件传输插件查看失败原因。",
+                        "Sent \(sentCount)/\(total) items. Open the File Transfer plugin for details."
+                    )
+                )
+            }
+        }
+    }
+
+    private func presentMessage(_ title: String, _ text: String) {
+        let alert = NSAlert()
+        alert.messageText = title
+        alert.informativeText = text
+        alert.alertStyle = .informational
+        alert.addButton(withTitle: L10n.text("好", "OK"))
+        if let panel, panel.isVisible {
+            alert.beginSheetModal(for: panel)
+        } else {
+            NSApp.activate(ignoringOtherApps: true)
+            alert.runModal()
+        }
     }
 
     private func presentTwoFactorImportResult(_ text: String) {
@@ -224,10 +336,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             transfer: transferManager,
             pasteClipboardEntry: { [weak self] entry in
                 self?.pasteClipboardEntry(entry)
-            },
-            arrangeWindow: { [weak self] layout in
-                guard let self else { return }
-                self.launcherSession.arrange(layout, panel: self.panel)
             },
             dismiss: { [weak self] in
                 self?.panel?.orderOut(nil)
@@ -301,6 +409,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     private func showPanel(initialQuery: String = "") {
         guard let panel else { return }
+        installedApps.refresh(maxAge: 30)
         launcherSession.captureBeforePresentation(panel: panel)
         model.prepareForPresentation(query: initialQuery)
         resizePanel(animated: false)

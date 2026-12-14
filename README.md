@@ -33,7 +33,7 @@
 - 在「应用程序」里右键点击 Luma → 选择「打开」→ 在弹窗里再点「打开」；
 - 或打开「终端」执行 `xattr -dr com.apple.quarantine /Applications/Luma.app`。
 
-Luma 常驻菜单栏，默认快捷键 `⌥Space`，退出入口在菜单栏图标里。首次使用粘贴、读取选中文本或窗口管理前，需要在「系统设置 → 隐私与安全性 → 辅助功能」中启用它。
+Luma 常驻菜单栏，默认快捷键 `⌥Space`，退出入口在菜单栏图标里。首次使用粘贴或读取选中文本前，需要在「系统设置 → 隐私与安全性 → 辅助功能」中启用它。
 
 ### 从源码安装
 
@@ -60,11 +60,12 @@ cd luma
 | 编码小助手 | JSON 高亮与格式化、Base64 / URL / Hex / Unicode 编解码、SHA 与 MD5 哈希、命名风格转换、UUID 与时间戳、行处理 |
 | 股票盯盘 | 查询 A 股、港股、美股的公网延迟行情与多周期走势 |
 | 天气 | 多地点天气、逐小时预报与七日预报 |
-| 日历 | 查看公历、农历、节气、传统节日和内置年份的节假日安排，添加带提醒的本地事件 |
+| 日历 | 查看公历、农历、节气、传统节日和节假日安排，添加带提醒的本地事件；支持重复事件、`.ics` 导入导出与节假日数据更新 |
 | 文件传输 | 与已配对的 Android 手机在局域网内互发文件与文本片段，收发全程加密 |
-| 窗口管理 | 将当前窗口排列到左半屏、右半屏、最大化或居中 |
 
-Luma 还有一个轻量的 Android 客户端（`android/`，Kotlin + Compose），移植日历、股票、两步验证三个插件并支持与 Mac 互传文件，通过局域网与 Mac 端双向同步，无需云端账号。两端通过 Bonjour/NSD 在局域网内互相发现（服务类型 `_luma._tcp`），Mac 优先使用固定端口 47821；路由器 DHCP 换 IP 后，Android 端按「发现端点 → 最近成功端点 → 配对时的初始地址」自动重试，通常无需重新配对。设计与协议见 [docs/android-design.md](docs/android-design.md)、[docs/sync-protocol.md](docs/sync-protocol.md) 与 [docs/transfer-protocol.md](docs/transfer-protocol.md)。
+Luma 还有一个轻量的 Android 客户端（`android/`，Kotlin + Compose），移植日历、股票、两步验证三个插件并支持与 Mac 互传文件，通过局域网与 Mac 端双向同步，无需云端账号。Android 端支持从系统分享面板直接把文本/文件分享到 Luma 发给 Mac、快捷设置磁贴触发同步，设置页带连接诊断（端点/seed/错误重试/厂商联网权限提示）。两端通过 Bonjour/NSD 在局域网内互相发现（服务类型 `_luma._tcp`），Mac 优先使用固定端口 47821；路由器 DHCP 换 IP 后，Android 端按「发现端点 → 最近成功端点 → 配对时的初始地址」自动重试，通常无需重新配对。设计与协议见 [docs/android-design.md](docs/android-design.md)、[docs/sync-protocol.md](docs/sync-protocol.md) 与 [docs/transfer-protocol.md](docs/transfer-protocol.md)。
+
+搜索支持中文拼音与首字母、模糊匹配和最近使用频率加权；文件搜索在 Spotlight 无结果时会回退扫描常用目录。其他 App 的「服务」菜单可把选中的文本或文件「用 Luma 发送到手机」或「用 Luma 翻译」，也支持 `luma://translate?text=…`、`luma://send?text=…`、`luma://plugin?name=…` 链接。
 
 编码小助手把 28 个工具按 JSON / 编码 / 哈希 / 命名 / 生成 / 文本分页，输入与输出都带 JSON 语法高亮，结果可以一键「交换」回输入做连续处理：
 
@@ -74,7 +75,7 @@ Luma 还有一个轻量的 Android 客户端（`android/`，Kotlin + Compose）�
 
 ![剪贴板](docs/screenshots/clipboard.png)
 
-设置页分为「应用设置」与「插件设置」两组，可以启用停用插件、修改搜索关键词、绑定关键词快捷键，以及配置菜单栏图标、面板透明度、最近使用布局、登录时启动、语言和配置导入导出。「应用设置」里的「局域网同步」开启后，Mac 端在局域网内提供加密同步服务：默认优先监听固定端口 47821（被占用时回退系统分配的临时端口），并通过 Bonjour 广播 `_luma._tcp`。用 Android 客户端扫二维码（或无相机时粘贴三行手动文本：地址、密钥、`mac=`）配对后，日历事件、股票自选与两步验证账户即双向同步（手机新增的也会回到 Mac）。手机端用 Android NSD 发现 Mac 的当前地址，发现失败时回退到最近成功端点与配对时的初始地址；Mac 端用 Bonjour 发现手机广播的传输服务来发送文件，并保留同步时记录的端点作为回退（发现服务消失或 announce 网络失败时自动切换）。配对失效（401）时手机端会清空配对并停止接收服务与广播，提示重新配对。两步验证密钥默认不同步，需要两端分别显式打开开关，且随时可以撤销设备。
+设置页分为「应用设置」与「插件设置」两组，可以启用停用插件、修改搜索关键词、绑定关键词快捷键，以及配置菜单栏图标、面板透明度、最近使用布局、登录时启动、语言和配置导入导出；应用设置里也可以手动检查 GitHub Releases 更新。「应用设置」里的「局域网同步」开启后，Mac 端在局域网内提供加密同步服务：默认优先监听固定端口 47821（被占用时回退系统分配的临时端口），并通过 Bonjour 广播 `_luma._tcp`。用 Android 客户端扫二维码（或无相机时粘贴三行手动文本：地址、密钥、`mac=`）配对后，日历事件、股票自选与两步验证账户即双向同步（手机新增的也会回到 Mac）。手机端用 Android NSD 发现 Mac 的当前地址，发现失败时回退到最近成功端点与配对时的初始地址；Mac 端用 Bonjour 发现手机广播的传输服务来发送文件，并保留同步时记录的端点作为回退（发现服务消失或 announce 网络失败时自动切换）。配对失效（401）时手机端会清空配对并停止接收服务与广播，提示重新配对。两步验证密钥默认不同步，需要两端分别显式打开开关，且随时可以撤销设备。
 
 ![设置](docs/screenshots/settings.png)
 
@@ -95,17 +96,19 @@ Luma 还有一个轻量的 Android 客户端（`android/`，Kotlin + Compose）�
 
 ## 隐私与本地数据
 
-Luma 只在使用对应能力时访问系统服务或网络：辅助功能用于粘贴、读取选中文本与窗口管理，通知用于送达日历事件提醒与文件接收提醒，钥匙串保存 AI API Key、两步验证密钥以及局域网同步的配对密钥/设备表；网络仅用于请求股票、天气、用户配置的 AI 服务、在局域网内发现已配对设备（Bonjour/NSD），以及在与已配对 Android 设备之间传输同步/文件数据。
+Luma 只在使用对应能力时访问系统服务或网络：辅助功能用于粘贴与读取选中文本，通知用于送达日历事件提醒与文件接收提醒，钥匙串保存 AI API Key、两步验证密钥以及局域网同步的配对密钥/设备表；网络仅用于请求股票、天气、用户配置的 AI 服务、在局域网内发现已配对设备（Bonjour/NSD）、在与已配对 Android 设备之间传输同步/文件数据，以及手动检查节假日数据更新和应用版本更新。
 
 | 数据 | 存储位置 |
 | --- | --- |
 | 剪贴板历史与图片 | `~/Library/Application Support/Luma/Clipboard`（不参与系统备份） |
-| 插件与应用设置、日历事件 | `UserDefaults` |
+| 插件与应用设置 | `UserDefaults` |
+| 日历事件、最近使用记录 | `~/Library/Application Support/Luma/State/calendar-events.json`、`recent-usage.json`（带版本号；旧版 `UserDefaults` 自动迁移） |
+| 节假日数据覆盖（在线更新后） | `~/Library/Application Support/Luma/holidays.json` |
 | AI API Key、两步验证密钥、局域网同步配对密钥与设备表 | macOS 钥匙串 |
 | 局域网同步/文件传输端点缓存（发现与同步两份最近地址与端口） | `UserDefaults`（不含密钥） |
 | 文件传输接收目录 | `~/Downloads/Luma` |
 
-配置导出包含快捷键、插件设置、自选股票、天气地点、日历事件，以及同步/文件传输的开关状态，不包含钥匙串中的任何密钥。二维码只在本机用 Vision 识别，不会上传。选择 AI 翻译时，Luma 会把待翻译文本发往用户配置的接口；选择免费翻译 API 时，则发往 Google 翻译的公开网页接口。
+配置导出包含快捷键、插件设置、自选股票、天气地点、日历事件、最近使用记录，以及同步/文件传输的开关状态，不包含钥匙串中的任何密钥。二维码只在本机用 Vision 识别，不会上传。选择 AI 翻译时，Luma 会把待翻译文本发往用户配置的接口；选择免费翻译 API 时，则发往 Google 翻译的公开网页接口。
 
 局域网同步不经过任何云服务：配对密钥通过二维码或三行手动文本在屏幕间传递，同步与传输内容全部 AES-256-GCM 加密；已配对设备列表可在设置中随时撤销。设备发现（Bonjour/NSD）只公开设备 ID、角色、协议版本与地址端口信息（TXT 不含端口/密钥），不包含密钥、token 或配对证明；发现结果只作为地址提示，实际请求仍要 token 鉴权与加密。请求头中的配对 token 与请求目标在局域网内走明文 HTTP，因此请只在可信局域网内开启同步（内容本身不会被同网嗅探者解密）。固定端口 47821 被占用时 Mac 会自动改用临时端口，新客户端通过发现或同步缓存跟随。「文件传输」插件走同一条加密通道：手机发来的文件落在 `~/Downloads/Luma`，文本片段自动进剪贴板；文件也可以从 Mac 拖到插件页直接发往手机。手机端需保持 Luma 进程存活并已配对（接收服务运行中），Mac 才能发现并发送。
 
@@ -118,6 +121,8 @@ Luma 只在使用对应能力时访问系统服务或网络：辅助功能用于
 ./scripts/build-app.sh     # 生成本地签名的应用目录，产物在 dist/Luma.build
 ./scripts/build-app.sh --universal   # 同时编译 arm64 与 x86_64
 ```
+
+可选公证：安装 Developer ID Application 证书并保存 notarytool profile 后，用 `SIGN_IDENTITY="Developer ID Application: …" NOTARY_PROFILE=luma-notary ./scripts/build-dmg.sh` 签名、公证并 staple；不设置时保持现有 ad-hoc 签名流程。
 
 项目使用 Swift Package Manager，不依赖任何第三方软件包。
 
@@ -132,7 +137,13 @@ Sources/Luma/
 ├── Sync*.swift              # 局域网同步：合并引擎、HTTP 服务、配对与设置
 ├── EndpointDiscovery.swift  # Bonjour 发现：服务/TXT 构造、Android 端点发现
 ├── Transfer*.swift          # 文件传输：收发会话、端点缓存、命名/校验与插件界面
-├── SettingsView.swift       # 分类设置界面
+├── SettingsView.swift       # 分类设置界面（按分区拆分到 Settings*.swift）
+├── SearchMatcher.swift      # 拼音/模糊/纠错搜索匹配
+├── VersionedJSONFile.swift  # 带版本号的本地 JSON 状态文件
+├── SystemIntegration.swift  # 系统服务菜单与 luma:// URL 命令
+├── HolidayDataStore.swift   # 可更新的节假日数据
+├── CalendarICS.swift        # .ics 导入导出
+├── UpdateChecker.swift      # GitHub Releases 更新检查
 └── Localization.swift       # 中文与 English 本地化
 
 Tests/LumaTests/             # 核心、日历、性能、同步/传输与功能测试
@@ -147,10 +158,10 @@ docs/screenshots/           # README 截图
 
 ## 已知限制
 
-- 应用未经 Apple 公证，首次启动需要手动放行（见[安装](#安装)）。
+- 默认构建未经 Apple 公证，首次启动需要手动放行（见[安装](#安装)）；开发者可用上述 `SIGN_IDENTITY`/`NOTARY_PROFILE` 自行公证。应用内「检查更新」只手动请求 GitHub Releases，不会后台上报版本。
 - 股票和天气依赖公网服务，可能延迟、中断或受上游字段变化影响；自动模式会在失败时尝试其他来源。行情仅用于信息展示，不构成投资建议。
 - 免费翻译 API 使用 Google 翻译的公开网页接口（非官方、无需 API Key），可能受限流或上游变更影响；不可用时错误会直接显示，可切换回系统翻译或 AI 模型。
-- 日历中的法定节假日与调休安排目前内置 2025、2026 年，其他年份仍显示周末、农历与传统节日；节气覆盖 2000–2099 年，且不推测调休。
+- 日历中的法定节假日与调休安排内置 2025、2026 年，可在日历右上角菜单「更新节假日数据」从仓库 `Resources/holidays.json` 在线更新（保存为本地覆盖文件；离线时仍用内置或上次更新的数据），其他年份显示周末、农历与传统节日；节气覆盖 2000–2099 年。重复事件暂不支持结束日期与按周几多选；Mac 会为重复事件预排接下来的若干次通知（上限 60 条），Android 端目前只为首次发生排期提醒。
 - 日历事件提醒依赖系统通知权限：关闭通知后事件仍会保存，但不会弹出提醒；删除事件会同时取消尚未触发的提醒。
 - **局域网发现与直连的网络前提**：Bonjour/NSD 与直连只在同一局域网（同一二层广播域）内可靠。开启 AP 隔离（客户端隔离）的路由器、访客 Wi-Fi、跨 VLAN/子网、关闭组播的网络，或启用 VPN/代理接管流量时，两端可能互相发现不到或无法直连；此时会回退到最近成功端点与配对初始地址（Mac 发送在 announce 网络失败时会回退另一来源端点：发现 ↔ 同步缓存），若旧地址也已失效则需重新配对（旧版 Android 客户端不支持发现，同样需要重新配对）。每次配对、同步、传输前最多先等 3 秒做 NSD 发现；mDNS 不可用时会有这段额外延迟，随后才走回退链。跨 VLAN 场景需要路由器支持 mDNS 反射/Discovery Proxy。
 - **Android 模拟器**：模拟器不支持 mDNS/组播，NSD 发现会失败，只能依赖配对初始地址或最近成功端点；模拟器的 NAT 网络通常也无法直接访问局域网内的 Mac。发现与文件传输请在真机、同一 Wi-Fi 下验证。

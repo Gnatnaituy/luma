@@ -119,6 +119,12 @@ fun TransferScreen(
     store: TransferStore,
     endpointResolver: LanEndpointResolver? = null,
     modifier: Modifier = Modifier,
+    /** 系统分享进入、等待发送的队列（Activity 持有；未配对时保留，配对后自动入队）。 */
+    pendingShares: List<PendingShare> = emptyList(),
+    /** 某条分享已入队（或已报告失败）后由 Activity 从待发送队列移除。 */
+    onShareConsumed: (String) -> Unit = {},
+    /** 未配对时的「去配对」入口（由整合层切到设置页）。 */
+    onOpenSettings: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -148,9 +154,9 @@ fun TransferScreen(
         name: String,
         size: Long,
         perform: suspend (TransferClient, onProgress: (confirmed: Long, total: Long) -> Unit) -> TransferSendResult,
-    ) {
+    ): Boolean {
         // 发送时重新读取配对信息，避免页面持有的旧快照覆盖已刷新的 last-known-good。
-        val current = settings.paired ?: return
+        val current = settings.paired ?: return false
         // 新发送开始时清掉已完成的队列项（同 Mac 端 sendTasks 语义）。
         queue.removeAll { it.isDone }
         val id = newTransferId()
@@ -202,6 +208,100 @@ fun TransferScreen(
                     status = status,
                 )
             )
+        }
+        return true
+    }
+
+    /** 分享文件准备失败等无法进入发送流程的错误：在队列与传输记录中明确展示，不静默。 */
+    fun enqueueFailed(kind: String, name: String, size: Long, reason: String) {
+        queue.removeAll { it.isDone }
+        val id = newTransferId()
+        queue.add(TransferQueueItem(id, kind, name, size, confirmed = 0, error = reason, isDone = true))
+        lastSendError = reason
+        store.appendRecord(
+            TransferRecord(
+                id = id,
+                direction = TransferRecord.DIRECTION_SENT,
+                kind = kind,
+                name = name,
+                size = size.toDouble(),
+                at = System.currentTimeMillis() / 1000.0,
+                path = "",
+                peer = TransferProtocol.PEER_MAC,
+                status = TransferRecord.STATUS_FAILED,
+            )
+        )
+    }
+
+    /**
+     * 把一条系统分享内容接入现有发送流程：
+     * - 文本（含 `EXTRA_SUBJECT` 主题）走 `sendText`，与手动输入一致；
+     * - 文件 URI 先经 [ShareFileStaging] 流式复制到 cache（不依赖分享方授权时效），
+     *   发送结束后删除缓存副本；复制失败则记为失败队列项/传输记录；
+     * - 未配对时返回 false，分享保留待发送队列，配对后由下面的 LaunchedEffect 重试。
+     */
+    val enqueueShare: suspend (PendingShare) -> Boolean = share@{ share ->
+        val payload = share.payload
+        if (settings.paired == null) return@share false
+        payload.composedText()?.let { text ->
+            val stamp = SimpleDateFormat("HHmmss", Locale.US).format(Date())
+            val enqueued = enqueueSend(
+                kind = TransferProtocol.KIND_TEXT,
+                name = "text-$stamp",
+                size = text.toByteArray(Charsets.UTF_8).size.toLong(),
+            ) { client, onProgress ->
+                client.sendText(text, onProgress)
+            }
+            if (!enqueued) return@share false
+        }
+        for (uriString in payload.streamUris) {
+            if (settings.paired == null) return@share false
+            when (val prepared = ShareFileStaging.prepare(context, uriString, payload.mimeType)) {
+                is SharedFilePreparation.Ready -> {
+                    val enqueued = enqueueSend(
+                        kind = TransferProtocol.KIND_FILE,
+                        name = prepared.name,
+                        size = prepared.size,
+                    ) { client, onProgress ->
+                        try {
+                            client.sendFile(
+                                openStream = { prepared.file.inputStream() },
+                                name = prepared.name,
+                                size = prepared.size,
+                                mime = prepared.mime,
+                                onProgress = onProgress,
+                            )
+                        } finally {
+                            prepared.file.delete()
+                        }
+                    }
+                    if (!enqueued) {
+                        prepared.file.delete()
+                        return@share false
+                    }
+                }
+                is SharedFilePreparation.Failed -> enqueueFailed(
+                    kind = TransferProtocol.KIND_FILE,
+                    name = prepared.name,
+                    size = 0L,
+                    reason = prepared.reason,
+                )
+            }
+        }
+        true
+    }
+
+    // 分享内容只在已配对时消费；未配对时保留在 Activity 的待发送队列，配对后自动发送。
+    // 每次只处理队首一条，消费后由 Activity 移除，列表变化触发下一条（避免并发改列表导致重复入队）。
+    val nextShare = pendingShares.firstOrNull()
+    LaunchedEffect(pairing != null, nextShare?.id) {
+        val share = nextShare ?: return@LaunchedEffect
+        if (pairing == null) return@LaunchedEffect
+        if (enqueueShare(share)) {
+            onShareConsumed(share.id)
+        } else {
+            // 入队瞬间配对已失效（如并发同步 401 清配对）：重读配对状态，保留分享待重新配对后再发。
+            pairingEpoch++
         }
     }
 
@@ -288,6 +388,14 @@ fun TransferScreen(
     ) {
         if (pairing == null) {
             item { UnpairedCard() }
+            if (pendingShares.isNotEmpty()) {
+                item {
+                    PendingShareCard(
+                        itemCount = pendingShares.sumOf { it.payload.itemCount },
+                        onOpenSettings = onOpenSettings,
+                    )
+                }
+            }
             lastSendError?.let { message ->
                 item {
                     Text(
@@ -596,6 +704,49 @@ private fun UnpairedCard() {
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+        }
+    }
+}
+
+/** 未配对时保留的分享内容：说明已收到多少项，配对后自动发送。 */
+@Composable
+private fun PendingShareCard(
+    itemCount: Int,
+    onOpenSettings: (() -> Unit)?,
+) {
+    LumaCard(contentPadding = 14.dp) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            LumaIconTile(
+                icon = Icons.Filled.Share,
+                container = LumaPalette.Accent,
+                size = 40.dp,
+                iconSize = 19.dp,
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.transfer_share_pending_title, itemCount),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = stringResource(R.string.transfer_share_pending_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        if (onOpenSettings != null) {
+            Spacer(modifier = Modifier.height(10.dp))
+            Button(
+                onClick = onOpenSettings,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(text = stringResource(R.string.transfer_share_pending_action))
             }
         }
     }

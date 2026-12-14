@@ -162,12 +162,29 @@ final class LauncherModel: ObservableObject {
             .store(in: &cancellables)
     }
 
+    private func rankedPluginMatches() -> [(plugin: Plugin, score: Int)] {
+        let value = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !value.isEmpty else { return [] }
+        return pluginSettings.enabledPlugins.compactMap { plugin in
+            guard let score = SearchMatcher.score(
+                query: value,
+                title: plugin.title,
+                keywords: pluginSettings.keywords(for: plugin)
+            ) else { return nil }
+            let bonus = recentUsage.frecencyBonus(for: "plugin:\(plugin.rawValue)")
+            return (plugin, score + bonus)
+        }
+        .sorted { lhs, rhs in
+            lhs.score == rhs.score
+                ? lhs.plugin.title.localizedStandardCompare(rhs.plugin.title) == .orderedAscending
+                : lhs.score > rhs.score
+        }
+    }
+
     var filteredPlugins: [Plugin] {
         let value = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !value.isEmpty else { return pluginSettings.enabledPlugins }
-        return pluginSettings.enabledPlugins.filter {
-            $0.matches(value, keywords: pluginSettings.keywords(for: $0))
-        }
+        return rankedPluginMatches().map(\.plugin)
     }
 
     var instantCalculation: String? {
@@ -177,17 +194,83 @@ final class LauncherModel: ObservableObject {
         return ExpressionEvaluator.display(result)
     }
 
+    private func rankedApplicationMatches() -> [(application: InstalledApplication, score: Int)] {
+        let value = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !value.isEmpty else { return [] }
+        return installedApps.applications.compactMap { application in
+            guard let score = SearchMatcher.score(
+                query: value,
+                title: application.name,
+                keywords: application.bundleIdentifier.map { [$0] } ?? []
+            ) else { return nil }
+            let bonus = recentUsage.frecencyBonus(for: "application:\(application.url.path)")
+            return (application, score + bonus)
+        }
+        .sorted { lhs, rhs in
+            lhs.score == rhs.score
+                ? lhs.application.name.localizedStandardCompare(rhs.application.name) == .orderedAscending
+                : lhs.score > rhs.score
+        }
+    }
+
     var filteredApplications: [InstalledApplication] {
-        installedApps.search(query)
+        Array(rankedApplicationMatches().prefix(12).map(\.application))
     }
 
     var searchResults: [LauncherSearchResult] {
-        var results: [LauncherSearchResult] = []
-        if let instantCalculation { results.append(.calculation(instantCalculation)) }
-        results.append(contentsOf: filteredPlugins.map(LauncherSearchResult.plugin))
-        results.append(contentsOf: filteredApplications.map(LauncherSearchResult.application))
-        results.append(contentsOf: fileSearch.results.map(LauncherSearchResult.file))
-        return results
+        let value = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !value.isEmpty else { return [] }
+
+        struct RankedResult {
+            let result: LauncherSearchResult
+            let score: Int
+            let priority: Int
+            let id: String
+        }
+
+        var ranked: [RankedResult] = []
+        if let instantCalculation {
+            ranked.append(RankedResult(
+                result: .calculation(instantCalculation),
+                score: 20_000,
+                priority: 0,
+                id: "calculation:\(instantCalculation)"
+            ))
+        }
+        for (plugin, score) in rankedPluginMatches() {
+            ranked.append(RankedResult(
+                result: .plugin(plugin),
+                score: score,
+                priority: 1,
+                id: "plugin:\(plugin.id)"
+            ))
+        }
+        for (application, score) in rankedApplicationMatches().prefix(12) {
+            ranked.append(RankedResult(
+                result: .application(application),
+                score: score,
+                priority: 2,
+                id: "application:\(application.id)"
+            ))
+        }
+        for file in fileSearch.results {
+            let score = SearchMatcher.score(
+                query: value,
+                title: file.name,
+                keywords: [file.url.path]
+            ) ?? 0
+            ranked.append(RankedResult(
+                result: .file(file),
+                score: score,
+                priority: 3,
+                id: "file:\(file.id)"
+            ))
+        }
+        return ranked.sorted { lhs, rhs in
+            if lhs.score != rhs.score { return lhs.score > rhs.score }
+            if lhs.priority != rhs.priority { return lhs.priority < rhs.priority }
+            return lhs.id < rhs.id
+        }.map(\.result)
     }
 
     private var availableRecentItems: [RecentUsageItem] {
@@ -515,10 +598,11 @@ final class LauncherModel: ObservableObject {
         if let url { NSWorkspace.shared.activateFileViewerSelecting([url]) }
     }
 
-    func openPlugin(_ plugin: Plugin) {
+    func openPlugin(_ plugin: Plugin, input: String? = nil) {
         recentUsage.record(plugin: plugin)
         query = ""
         isShowingSettings = false
+        if let input { selectedText = input }
         selectedPlugin = plugin
         selectedResult = 0
         isShowingActions = false

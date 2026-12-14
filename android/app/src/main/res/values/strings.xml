@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 整合层通用文案（默认中文；英文见 values-en/strings.xml）。
+     功能模块文案仍在各自 *_strings.xml（calendar_/stocks_/twofactor_/transfer_ 前缀）。 -->
+<resources>
+    <!-- 快捷设置磁贴：触发一次同步并反映同步状态 -->
+    <string name="qs_sync_label">Luma 同步</string>
+    <string name="qs_sync_running">正在同步…</string>
+    <string name="qs_sync_running_hint">正在与 Mac 同步</string>
+    <string name="qs_sync_ok">已同步</string>
+    <string name="qs_sync_ok_hint">上次同步 %1$s</string>
+    <string name="qs_sync_error">同步失败</string>
+    <string name="qs_sync_unpaired">Luma 未配对</string>
+    <string name="qs_sync_unpaired_hint">点按打开 Luma 配对 Mac</string>
+    <string name="qs_sync_idle_hint">点按立即同步</string>
+</resources>

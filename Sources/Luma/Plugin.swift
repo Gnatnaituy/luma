@@ -11,7 +11,6 @@ enum Plugin: String, CaseIterable, Identifiable {
     case weather
     case calendar
     case transfer
-    case windows
 
     var id: String { rawValue }
 
@@ -26,10 +25,8 @@ enum Plugin: String, CaseIterable, Identifiable {
     var keywords: [String] { descriptor.keywords }
 
     func matches(_ query: String, keywords configuredKeywords: [String]? = nil) -> Bool {
-        let value = query.lowercased()
         let searchableKeywords = configuredKeywords ?? keywords
-        return title.lowercased().contains(value)
-            || searchableKeywords.contains(where: { $0.lowercased().contains(value) })
+        return SearchMatcher.score(query: query, title: title, keywords: searchableKeywords) != nil
     }
 }
 
@@ -46,7 +43,6 @@ enum CommandCatalog {
         case .weather: .init(L10n.text("天气", "Weather"), L10n.text("添加地点并查看逐小时与七日预报", "Add locations and view hourly and 7-day forecasts"), "cloud.sun.fill", .blue, ["weather", "天气", "气温", "预报", "城市"])
         case .calendar: .init(L10n.text("日历", "Calendar"), L10n.text("查看公历、农历、节气与节假日", "View solar and lunar dates, solar terms, and holidays"), "calendar", .red, ["calendar", "date", "lunar", "holiday", "festival", "solar", "solar term", "农历", "节气", "节假日", "日历", "星期"])
         case .transfer: .init(L10n.text("文件传输", "File Transfer"), L10n.text("与已配对的 Android 手机互发文件与文本", "Send files and text between paired Android devices"), "arrow.up.arrow.down", .teal, ["transfer", "file", "send", "share", "airdrop", "传输", "传文件", "互传"])
-        case .windows: .init(L10n.text("窗口管理", "Window Management"), L10n.text("在当前屏幕排列与移动窗口", "Arrange and move windows on the current display"), "macwindow.on.rectangle", .indigo, ["window", "窗口", "分屏", "布局"])
         }
     }
 }

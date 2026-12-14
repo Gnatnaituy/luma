@@ -16,7 +16,6 @@ struct LauncherView: View {
     @ObservedObject var sync: SyncSettingsModel
     @ObservedObject var transfer: TransferManager
     let pasteClipboardEntry: (ClipboardEntry) -> Void
-    let arrangeWindow: (WindowLayout) -> Void
     let dismiss: () -> Void
     @State private var escapeMonitor: Any?
 
@@ -103,7 +102,6 @@ struct LauncherView: View {
                     calendarEvents: calendarEvents,
                     transfer: transfer,
                     selectedText: model.selectedText,
-                    arrangeWindow: arrangeWindow,
                     pasteClipboardEntry: pasteClipboardEntry,
                     dismiss: dismiss
                 )
@@ -152,6 +150,7 @@ private struct SearchResultsView: View {
                     ForEach(Array(model.searchResults.enumerated()), id: \.element.id) { index, result in
                         UnifiedResultRow(
                             result: result,
+                            query: model.query,
                             isSelected: model.selectedResult == index,
                             action: { model.activate(result) }
                         )
@@ -203,6 +202,7 @@ private struct SearchResultsView: View {
 
 private struct UnifiedResultRow: View {
     let result: LauncherSearchResult
+    let query: String
     let isSelected: Bool
     let action: () -> Void
 
@@ -213,8 +213,7 @@ private struct UnifiedResultRow: View {
             HStack(spacing: 14) {
                 icon
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(title)
-                        .font(.system(size: 14, weight: .semibold))
+                    highlightedTitle
                         .lineLimit(1)
                     Text(subtitle)
                         .font(.system(size: 12))
@@ -259,6 +258,65 @@ private struct UnifiedResultRow: View {
         default:
             LumaIconTile(symbol: symbol, tint: tint, applicationURL: nil, size: 40)
         }
+    }
+
+    private var highlightedTitle: Text {
+        let terms = query
+            .split(whereSeparator: \.isWhitespace)
+            .map { String($0) }
+            .filter { !$0.isEmpty }
+        guard !terms.isEmpty, !title.isEmpty else {
+            return Text(title).font(.system(size: 14, weight: .semibold))
+        }
+        let source = title as NSString
+        var ranges: [NSRange] = []
+        for term in terms {
+            var searchRange = NSRange(location: 0, length: source.length)
+            while searchRange.length > 0 {
+                let found = source.range(
+                    of: term,
+                    options: [.caseInsensitive, .diacriticInsensitive],
+                    range: searchRange
+                )
+                guard found.location != NSNotFound else { break }
+                ranges.append(found)
+                let nextLocation = found.location + max(found.length, 1)
+                guard nextLocation < source.length else { break }
+                searchRange = NSRange(location: nextLocation, length: source.length - nextLocation)
+            }
+        }
+        let merged = ranges.sorted { $0.location < $1.location }.reduce(into: [NSRange]()) { result, range in
+            if let last = result.last, range.location <= last.location + last.length {
+                result[result.count - 1] = NSRange(
+                    location: last.location,
+                    length: max(last.location + last.length, range.location + range.length) - last.location
+                )
+            } else {
+                result.append(range)
+            }
+        }
+        guard !merged.isEmpty else {
+            return Text(title).font(.system(size: 14, weight: .semibold))
+        }
+        var output = Text("")
+        var cursor = 0
+        for range in merged {
+            if range.location > cursor {
+                let plain = source.substring(with: NSRange(location: cursor, length: range.location - cursor))
+                output = output + Text(plain).font(.system(size: 14, weight: .semibold))
+            }
+            let hit = source.substring(with: range)
+            output = output
+                + Text(hit)
+                .font(.system(size: 14, weight: .bold))
+                .foregroundColor(.accentColor)
+            cursor = range.location + range.length
+        }
+        if cursor < source.length {
+            let tail = source.substring(with: NSRange(location: cursor, length: source.length - cursor))
+            output = output + Text(tail).font(.system(size: 14, weight: .semibold))
+        }
+        return output
     }
 
     private var title: String {

@@ -1235,7 +1235,9 @@ struct CoreTests {
         let recentDefaults = UserDefaults(suiteName: recentSuiteName)!
         recentDefaults.removePersistentDomain(forName: recentSuiteName)
         defer { recentDefaults.removePersistentDomain(forName: recentSuiteName) }
-        let recentUsage = RecentUsageStore(defaults: recentDefaults)
+        let recentStateDirectory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("LumaRecentTests-" + UUID().uuidString, isDirectory: true)
+        let recentUsage = RecentUsageStore(defaults: recentDefaults, storageDirectory: recentStateDirectory)
         var openedApplicationURL: URL?
         let searchableClipboardText = ClipboardEntry(payload: .text("Luma clipboard searchable invoice 42"))
         let searchableClipboardLink = ClipboardEntry(
@@ -1567,7 +1569,7 @@ struct CoreTests {
                 == fakeTerminal.resolvingSymlinksInPath().path,
             "opening a macOS app moves it to the top of recent usage"
         )
-        let restoredRecentUsage = RecentUsageStore(defaults: recentDefaults)
+        let restoredRecentUsage = RecentUsageStore(defaults: recentDefaults, storageDirectory: recentStateDirectory)
         try expect(
             restoredRecentUsage.items.first?.application?.name == "Terminal"
                 && restoredRecentUsage.items.contains(where: { $0.plugin == .code }),

@@ -207,11 +207,13 @@ private final class LauncherPanelFixture {
 
         let pluginSettings = PluginSettings(defaults: defaults)
         let clipboard = ClipboardMonitor(entries: [])
+        let stateDirectory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("LumaPanelResizeTests-" + UUID().uuidString, isDirectory: true)
         model = LauncherModel(
             clipboard: clipboard,
             pluginSettings: pluginSettings,
             installedApps: InstalledAppIndex(applications: []),
-            recentUsage: RecentUsageStore(defaults: defaults),
+            recentUsage: RecentUsageStore(defaults: defaults, storageDirectory: stateDirectory),
             fileSearch: FileSearchIndex()
         )
         let applicationSettings = ApplicationSettings(defaults: defaults)
@@ -223,7 +225,8 @@ private final class LauncherPanelFixture {
         let twoFactor = TwoFactorStore(defaults: defaults, secrets: InMemoryTwoFactorSecretStore())
         let calendarEvents = CalendarEventStore(
             defaults: defaults,
-            scheduler: InactiveCalendarReminderScheduler()
+            scheduler: InactiveCalendarReminderScheduler(),
+            storageDirectory: stateDirectory
         )
         let syncEngine = SyncEngine(
             defaults: defaults,
@@ -251,7 +254,6 @@ private final class LauncherPanelFixture {
             sync: syncSettings,
             transfer: transferManager,
             pasteClipboardEntry: { _ in },
-            arrangeWindow: { _ in },
             dismiss: {}
         )
 

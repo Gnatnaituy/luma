@@ -45,6 +45,8 @@ struct LumaCalendarEvent: Identifiable, Equatable {
     /// `nil` 表示只记录事件、不发送系统通知。
     var reminderLead: CalendarReminderLead?
     let createdAt: Date
+    /// `nil` 表示一次性事件；非空时按规则重复（同步字段 `recurrence`）。
+    var recurrence: CalendarRecurrence? = nil
 
     var reminderFireDate: Date? {
         guard let reminderLead else { return nil }
@@ -59,6 +61,7 @@ extension LumaCalendarEvent: Codable {
         case date
         case reminderLead
         case createdAt
+        case recurrence
     }
 
     init(from decoder: Decoder) throws {
@@ -70,6 +73,8 @@ extension LumaCalendarEvent: Codable {
         // 未来版本可能写入新的提前量；认不出的值按「不提醒」读取，别让整条事件报废。
         let rawLead = try? container.decode(Int.self, forKey: .reminderLead)
         reminderLead = rawLead.flatMap(CalendarReminderLead.init(rawValue:))
+        let rawRecurrence = try? container.decodeIfPresent(String.self, forKey: .recurrence)
+        recurrence = rawRecurrence.flatMap(CalendarRecurrence.init(rawValue:))
     }
 
     func encode(to encoder: Encoder) throws {
@@ -79,6 +84,7 @@ extension LumaCalendarEvent: Codable {
         try container.encode(date, forKey: .date)
         try container.encodeIfPresent(reminderLead?.rawValue, forKey: .reminderLead)
         try container.encode(createdAt, forKey: .createdAt)
+        try container.encodeIfPresent(recurrence?.rawValue, forKey: .recurrence)
     }
 }
 
@@ -96,6 +102,8 @@ struct CalendarScheduledReminder: Equatable {
     let title: String
     let subtitle: String
     let body: String
+    /// 重复事件的某一次发生时刻；一次性事件为 nil。
+    var occurrence: Date? = nil
 }
 
 /// 系统通知的注入点：真实实现走 `UNUserNotificationCenter`，测试用记录型假实现。
@@ -115,10 +123,12 @@ struct CalendarEventFocusRequest: Equatable {
 
 /// 本地日历事件的唯一存储与提醒排期入口。
 ///
-/// 事件只写入本机 `UserDefaults`，不读写系统日历；提醒通过 `UNCalendarNotificationTrigger`
-/// 交给通知中心，因此 Luma 退出后已经排期的提醒仍会送达。
+/// 事件写入本机带版本号的 JSON 文件（`Application Support/Luma/State/calendar-events.json`），
+/// 不读写系统日历；旧版 `UserDefaults` 数据在首次启动时自动迁移。
+/// 提醒通过 `UNCalendarNotificationTrigger` 交给通知中心，因此 Luma 退出后已经排期的提醒仍会送达。
 final class CalendarEventStore: ObservableObject {
     static let storageKey = "luma.calendar.events.v1"
+    static let fileName = "calendar-events.json"
     /// 通知中心对单个 App 的待发通知数量有上限；更远的事件保留在日历里，
     /// 下次重建排期（启动应用或修改事件）时再补上。
     static let maximumScheduledReminders = 60
@@ -132,17 +142,20 @@ final class CalendarEventStore: ObservableObject {
     private let defaults: UserDefaults
     private let scheduler: CalendarReminderScheduling
     private let storageKey: String
+    private let file: VersionedJSONFile
     private let now: () -> Date
 
     init(
         defaults: UserDefaults = .standard,
         scheduler: CalendarReminderScheduling,
         storageKey: String = CalendarEventStore.storageKey,
+        storageDirectory: URL = LocalStateDirectory.defaultURL,
         now: @escaping () -> Date = Date.init
     ) {
         self.defaults = defaults
         self.scheduler = scheduler
         self.storageKey = storageKey
+        self.file = VersionedJSONFile(fileName: Self.fileName, directory: storageDirectory)
         self.now = now
         load()
         resyncNotifications()
@@ -151,8 +164,7 @@ final class CalendarEventStore: ObservableObject {
     // MARK: - 查询
 
     func events(on day: Date) -> [LumaCalendarEvent] {
-        let target = LumaCalendarData.startOfDay(day)
-        return events.filter { LumaCalendarData.startOfDay($0.date) == target }
+        events.filter { $0.occurs(on: day) }
     }
 
     func event(withID id: UUID) -> LumaCalendarEvent? {
@@ -170,7 +182,8 @@ final class CalendarEventStore: ObservableObject {
     func addEvent(
         title: String,
         date: Date,
-        reminderLead: CalendarReminderLead?
+        reminderLead: CalendarReminderLead?,
+        recurrence: CalendarRecurrence? = nil
     ) -> LumaCalendarEvent? {
         guard let value = normalizedTitle(title) else { return nil }
         let event = LumaCalendarEvent(
@@ -178,12 +191,13 @@ final class CalendarEventStore: ObservableObject {
             title: value,
             date: date,
             reminderLead: reminderLead,
-            createdAt: now()
+            createdAt: now(),
+            recurrence: recurrence
         )
         events.append(event)
         sortAndPersist()
         resyncNotifications()
-        if scheduledReminder(for: event) != nil {
+        if !scheduledReminders(for: event, after: now()).isEmpty {
             requestNotificationAuthorizationIfNeeded()
         }
         return event
@@ -193,7 +207,8 @@ final class CalendarEventStore: ObservableObject {
         id: UUID,
         title: String,
         date: Date,
-        reminderLead: CalendarReminderLead?
+        reminderLead: CalendarReminderLead?,
+        recurrence: CalendarRecurrence? = nil
     ) {
         guard let index = events.firstIndex(where: { $0.id == id }),
               let value = normalizedTitle(title) else { return }
@@ -202,11 +217,12 @@ final class CalendarEventStore: ObservableObject {
         updated.title = value
         updated.date = date
         updated.reminderLead = reminderLead
+        updated.recurrence = recurrence
         events[index] = updated
         sortAndPersist()
         scheduler.cancel(eventIDs: [id])
         resyncNotifications()
-        if scheduledReminder(for: updated) != nil {
+        if !scheduledReminders(for: updated, after: now()).isEmpty {
             requestNotificationAuthorizationIfNeeded()
         }
     }
@@ -270,7 +286,8 @@ final class CalendarEventStore: ObservableObject {
 
     func requestFocus(on eventID: UUID) {
         guard let event = event(withID: eventID) else { return }
-        focusRequest = CalendarEventFocusRequest(eventID: eventID, date: event.date)
+        let occurrence = event.upcomingOccurrences(after: now(), limit: 1).first ?? event.date
+        focusRequest = CalendarEventFocusRequest(eventID: eventID, date: occurrence)
     }
 
     @discardableResult
@@ -284,8 +301,9 @@ final class CalendarEventStore: ObservableObject {
     /// 重建全部待发通知。启动时调用可以清掉上次运行遗留、但事件已被删除的提醒。
     func resyncNotifications() {
         scheduler.cancelAll()
+        let reference = now()
         let reminders = events
-            .compactMap(scheduledReminder(for:))
+            .flatMap { scheduledReminders(for: $0, after: reference) }
             .sorted { $0.fireDate < $1.fireDate }
             .prefix(Self.maximumScheduledReminders)
         for reminder in reminders {
@@ -293,39 +311,95 @@ final class CalendarEventStore: ObservableObject {
         }
     }
 
-    private func scheduledReminder(for event: LumaCalendarEvent) -> CalendarScheduledReminder? {
-        guard let lead = event.reminderLead,
-              let fireDate = event.reminderFireDate,
-              fireDate > now() else { return nil }
-        let dateText = LumaCalendarData.shortDateTimeText(for: event.date)
-        let body: String
-        if lead == .atTime {
-            body = L10n.text("现在开始 · \(dateText)", "Starting now · \(dateText)")
+    private func scheduledReminders(
+        for event: LumaCalendarEvent,
+        after reference: Date
+    ) -> [CalendarScheduledReminder] {
+        guard let lead = event.reminderLead else { return [] }
+        let occurrences: [Date]
+        if event.recurrence == nil {
+            guard event.reminderFireDate ?? .distantPast > reference else { return [] }
+            occurrences = [event.date]
         } else {
-            body = L10n.text(
-                "\(lead.offsetDescription) · \(dateText)",
-                "\(lead.offsetDescription) · \(dateText)"
+            occurrences = event.upcomingOccurrences(after: reference, limit: Self.maximumScheduledReminders)
+        }
+        return occurrences.compactMap { occurrence in
+            let fireDate = occurrence.addingTimeInterval(-lead.timeInterval)
+            guard fireDate > reference else { return nil }
+            let dateText = LumaCalendarData.shortDateTimeText(for: occurrence)
+            let body: String
+            if lead == .atTime {
+                body = L10n.text("现在开始 · \(dateText)", "Starting now · \(dateText)")
+            } else {
+                body = L10n.text(
+                    "\(lead.offsetDescription) · \(dateText)",
+                    "\(lead.offsetDescription) · \(dateText)"
+                )
+            }
+            return CalendarScheduledReminder(
+                eventID: event.id,
+                fireDate: fireDate,
+                title: event.title,
+                subtitle: L10n.text("Luma 日历", "Luma Calendar"),
+                body: body,
+                occurrence: event.recurrence == nil ? nil : occurrence
             )
         }
-        return CalendarScheduledReminder(
-            eventID: event.id,
-            fireDate: fireDate,
-            title: event.title,
-            subtitle: L10n.text("Luma 日历", "Luma Calendar"),
-            body: body
-        )
+    }
+
+    // MARK: - ICS 导入导出
+
+    /// 导入 `.ics` 文本；UID 可解析为 UUID 时覆盖同名事件，否则新增。
+    @discardableResult
+    func importICS(_ text: String) -> Int {
+        let imported = CalendarICS.importEvents(from: text)
+        guard !imported.isEmpty else { return 0 }
+        var byID = Dictionary(uniqueKeysWithValues: events.map { ($0.id, $0) })
+        for event in imported {
+            byID[event.id] = event
+        }
+        events = sorted(Array(byID.values))
+        persist()
+        resyncNotifications()
+        if imported.contains(where: { $0.reminderLead != nil }) {
+            requestNotificationAuthorizationIfNeeded()
+        }
+        return imported.count
+    }
+
+    func exportICS() -> String {
+        CalendarICS.export(events: events)
     }
 
     // MARK: - 持久化
 
     private func load() {
-        guard let data = defaults.data(forKey: storageKey) else { return }
-        if let saved = try? JSONDecoder().decode([LumaCalendarEvent].self, from: data) {
-            events = sorted(saved)
-        } else if let items = try? JSONDecoder().decode([LenientCalendarEvent].self, from: data) {
-            // 个别条目损坏时保留仍可解析的事件，而不是让整个日历清空。
-            events = sorted(items.compactMap(\.event))
+        switch file.load() {
+        case .payload(let data):
+            if let decoded = Self.decodeEvents(from: data) {
+                events = sorted(decoded)
+            }
+        case .missing:
+            // 旧版把事件存在 UserDefaults；文件还不存在时读一次旧数据并迁移到文件。
+            guard let legacy = defaults.data(forKey: storageKey),
+                  let decoded = Self.decodeEvents(from: legacy) else { return }
+            events = sorted(decoded)
+            persist()
+        case .unreadable, .unsupported:
+            // 保留磁盘上的原文件，避免把损坏/更高版本的数据静默覆盖掉。
+            return
         }
+    }
+
+    private static func decodeEvents(from data: Data) -> [LumaCalendarEvent]? {
+        if let saved = try? JSONDecoder().decode([LumaCalendarEvent].self, from: data) {
+            return saved
+        }
+        if let items = try? JSONDecoder().decode([LenientCalendarEvent].self, from: data) {
+            // 个别条目损坏时保留仍可解析的事件，而不是让整个日历清空。
+            return items.compactMap(\.event)
+        }
+        return nil
     }
 
     private func sorted(_ values: [LumaCalendarEvent]) -> [LumaCalendarEvent] {
@@ -341,7 +415,11 @@ final class CalendarEventStore: ObservableObject {
 
     private func persist() {
         guard let data = try? JSONEncoder().encode(events) else { return }
-        defaults.set(data, forKey: storageKey)
+        do {
+            try file.savePayload(data)
+        } catch {
+            NSLog("Luma calendar persistence failed: %@", error.localizedDescription)
+        }
     }
 
     private func normalizedTitle(_ title: String) -> String? {

@@ -43,6 +43,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -58,6 +59,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import app.luma.android.core.json.JsonCodec
 import app.luma.android.core.l10n.L10n
 import app.luma.android.core.ui.LumaBackground
 import app.luma.android.core.ui.LumaPageHeader
@@ -65,6 +67,8 @@ import app.luma.android.core.ui.LumaTheme
 import app.luma.android.core.ui.LumaTopAction
 import app.luma.android.feature.calendar.CalendarScreen
 import app.luma.android.feature.stocks.StocksScreen
+import app.luma.android.feature.transfer.PendingShare
+import app.luma.android.feature.transfer.ShareIntentReader
 import app.luma.android.feature.twofactor.TwoFactorScreen
 import app.luma.android.settings.PairingScanScreen
 import app.luma.android.settings.SettingsScreen
@@ -76,19 +80,34 @@ import kotlinx.coroutines.launch
  * - 底部导航四页（日历 / 股票 / 两步验证 / 传输）+ 设置与配对扫码页；
  * - 页面切换使用滑动 + 淡入淡出，设置/扫码以整页转场；
  * - 收到文件的通知可带上 `EXTRA_OPEN_TRANSFER`，点击后直接切到传输页；
+ * - 系统分享（ACTION_SEND / ACTION_SEND_MULTIPLE）进入后切到传输页，经现有 TransferScreen
+ *   发送流程发到已配对 Mac；未配对时分享内容保留在待发送队列，配对后自动发送；
+ * - 快捷设置磁贴未配对的点击可带 `EXTRA_OPEN_SETTINGS` 直达设置页；
  * - 进入前台（ON_START）自动同步一次（协议 §7），失败静默、状态在设置页可见；
  * - 前台自动同步循环按设置页开关启停。
  */
 class MainActivity : ComponentActivity() {
 
     private var openTransferSignal by mutableStateOf(0)
+    private var openSettingsSignal by mutableStateOf(0)
+    private val pendingShares = mutableStateListOf<PendingShare>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (savedInstanceState == null &&
-            intent?.getBooleanExtra(EXTRA_OPEN_TRANSFER, false) == true
-        ) {
-            openTransferSignal = 1
+        if (savedInstanceState != null) {
+            // 重建（旋转/进程回收）时恢复未发送的分享，不重新解析原 Intent，避免重复发送。
+            restorePendingShares(savedInstanceState)
+        } else {
+            val share = ShareIntentReader.read(intent)
+            if (share != null) {
+                pendingShares.add(share)
+                openTransferSignal = 1
+            } else if (intent?.getBooleanExtra(EXTRA_OPEN_TRANSFER, false) == true) {
+                openTransferSignal = 1
+            }
+            if (intent?.getBooleanExtra(EXTRA_OPEN_SETTINGS, false) == true) {
+                openSettingsSignal = 1
+            }
         }
         // Edge-to-edge：状态栏透明、图标深浅随系统暗色模式。
         // targetSdk 36 在 Android 15+ 本就强制铺到系统栏底下，这里补齐 API 26–34
@@ -97,7 +116,13 @@ class MainActivity : ComponentActivity() {
         val graph = (application as LumaApp).graph
         setContent {
             LumaTheme {
-                LumaAppContent(graph, openTransferSignal)
+                LumaAppContent(
+                    graph = graph,
+                    openTransferSignal = openTransferSignal,
+                    openSettingsSignal = openSettingsSignal,
+                    pendingShares = pendingShares,
+                    onShareConsumed = { id -> pendingShares.removeAll { it.id == id } },
+                )
             }
         }
     }
@@ -105,14 +130,49 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        val share = ShareIntentReader.read(intent)
+        if (share != null) {
+            pendingShares.add(share)
+            openTransferSignal += 1
+        }
         if (intent.getBooleanExtra(EXTRA_OPEN_TRANSFER, false)) {
             openTransferSignal += 1
         }
+        if (intent.getBooleanExtra(EXTRA_OPEN_SETTINGS, false)) {
+            openSettingsSignal += 1
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        if (pendingShares.isNotEmpty()) {
+            outState.putStringArrayList(
+                KEY_PENDING_SHARES,
+                ArrayList(
+                    pendingShares.map { JsonCodec.json.encodeToString(PendingShare.serializer(), it) },
+                ),
+            )
+        }
+    }
+
+    private fun restorePendingShares(state: Bundle) {
+        val encoded = state.getStringArrayList(KEY_PENDING_SHARES) ?: return
+        for (item in encoded) {
+            runCatching { JsonCodec.json.decodeFromString(PendingShare.serializer(), item) }
+                .getOrNull()
+                ?.let { pendingShares.add(it) }
+        }
+        if (pendingShares.isNotEmpty()) openTransferSignal = 1
     }
 
     companion object {
         /** 传输完成通知点击后打开传输页的 extra。 */
         const val EXTRA_OPEN_TRANSFER = "app.luma.android.OPEN_TRANSFER"
+
+        /** 快捷设置磁贴未配对时打开设置页的 extra。 */
+        const val EXTRA_OPEN_SETTINGS = "app.luma.android.OPEN_SETTINGS"
+
+        private const val KEY_PENDING_SHARES = "app.luma.android.PENDING_SHARES"
     }
 }
 
@@ -120,7 +180,13 @@ private enum class LumaScreen { Main, Settings, Scan }
 
 /** 应用主结构：底部导航 + 设置/扫码整页转场。 */
 @Composable
-private fun LumaAppContent(graph: AppGraph, openTransferSignal: Int) {
+private fun LumaAppContent(
+    graph: AppGraph,
+    openTransferSignal: Int,
+    openSettingsSignal: Int,
+    pendingShares: List<PendingShare>,
+    onShareConsumed: (String) -> Unit,
+) {
     var tab by remember { mutableStateOf(HomeTab.Calendar) }
     var screen by remember { mutableStateOf(LumaScreen.Main) }
     // 详情/编辑等二级页自行绘制头部，此时隐藏大标题，避免双层标题占掉一整屏。
@@ -132,6 +198,13 @@ private fun LumaAppContent(graph: AppGraph, openTransferSignal: Int) {
         if (openTransferSignal > 0) {
             screen = LumaScreen.Main
             tab = HomeTab.Transfer
+        }
+    }
+
+    // 快捷设置磁贴未配对：直接切到设置页。
+    LaunchedEffect(openSettingsSignal) {
+        if (openSettingsSignal > 0) {
+            screen = LumaScreen.Settings
         }
     }
 
@@ -189,6 +262,8 @@ private fun LumaAppContent(graph: AppGraph, openTransferSignal: Int) {
                         nestedPage = false
                     },
                     onOpenSettings = { screen = LumaScreen.Settings },
+                    pendingShares = pendingShares,
+                    onShareConsumed = onShareConsumed,
                 )
 
                 LumaScreen.Settings -> SettingsScreen(
@@ -225,6 +300,8 @@ private fun MainTabs(
     onOpenSettings: () -> Unit,
     nestedPage: Boolean = false,
     onNestedPageChange: (Boolean) -> Unit = {},
+    pendingShares: List<PendingShare> = emptyList(),
+    onShareConsumed: (String) -> Unit = {},
 ) {
     Scaffold(
         containerColor = Color.Transparent,
@@ -292,6 +369,9 @@ private fun MainTabs(
                     server = graph.transferServer,
                     store = graph.transferStore,
                     endpointResolver = graph.lanEndpointResolver,
+                    pendingShares = pendingShares,
+                    onShareConsumed = onShareConsumed,
+                    onOpenSettings = onOpenSettings,
                 )
             }
         }

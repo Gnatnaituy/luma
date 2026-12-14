@@ -28,6 +28,31 @@
 </paths>
 ```
 
+## AndroidManifest.xml（`MainActivity` 内追加系统分享目标）
+
+```xml
+<!-- 系统分享目标：文本与文件（单/多文件）分享到 Luma → 传输页发送到已配对 Mac。
+     content:// URI 经临时读授权由 ContentResolver 流式复制到 cache 后发送。 -->
+<intent-filter>
+    <action android:name="android.intent.action.SEND" />
+    <category android:name="android.intent.category.DEFAULT" />
+    <data android:mimeType="*/*" />
+</intent-filter>
+<intent-filter>
+    <action android:name="android.intent.action.SEND_MULTIPLE" />
+    <category android:name="android.intent.category.DEFAULT" />
+    <data android:mimeType="*/*" />
+</intent-filter>
+```
+
+- 不新增 `uses-permission`：`content://` 由分享方授予临时读权限（`FLAG_GRANT_READ_URI_PERMISSION`），
+  `ShareFileStaging` 在授权有效期内流式复制到 `cacheDir/share-incoming/`（应用私有缓存，无需存储权限），
+  发送结束删除副本；`file://` 同样按流复制。
+- 分享内容由 `MainActivity` 的 `pendingShares` 持有：未配对时保留并显示待发送卡（「去配对」进设置页），
+  配对后 `TransferScreen` 自动入队发送；仅内存保存（进程被杀丢弃），不写 `filesDir`。
+- 相关代码：`SharePayload.kt`（`ShareIntentParser`/`ShareIntentReader`/`ShareFileStaging`）、
+  `MainActivity.kt`、`TransferScreen.kt`；纯解析单测 `SharePayloadTest`。
+
 ## AppGraph 接线参考
 
 ```kotlin
@@ -42,7 +67,8 @@ val syncCoordinator = SyncCoordinator(
 )
 ```
 
-- `TransferScreen(settings = settings, server = transferServer, store = transferStore)`
+- `TransferScreen(settings = settings, server = transferServer, store = transferStore,
+  pendingShares = pendingShares, onShareConsumed = …, onOpenSettings = …)`
   挂到第 4 个 tab（传输）；进入页面且已配对时会自动 `transferServer.start()`（幂等，
   与 AppGraph 提前启动不冲突）。
 - 建议底部导航第 4 项：图标 `Icons.Filled.Share`，文案 `transfer_title`。

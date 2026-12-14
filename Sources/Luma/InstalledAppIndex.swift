@@ -1,3 +1,4 @@
+import AppKit
 import Combine
 import Foundation
 
@@ -9,10 +10,11 @@ struct InstalledApplication: Equatable, Identifiable {
     var id: String { url.path }
 
     func matches(_ query: String) -> Bool {
-        let value = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        guard !value.isEmpty else { return false }
-        return name.lowercased().contains(value)
-            || (bundleIdentifier?.lowercased().contains(value) ?? false)
+        SearchMatcher.score(
+            query: query,
+            title: name,
+            keywords: bundleIdentifier.map { [$0] } ?? []
+        ) != nil
     }
 }
 
@@ -21,6 +23,10 @@ final class InstalledAppIndex: ObservableObject {
 
     private let roots: [URL]
     private var hasStarted: Bool
+    private var isScanning = false
+    private var pendingRefresh = false
+    private var lastScanDate: Date?
+    private var workspaceObservers: [NSObjectProtocol] = []
 
     init(
         applications: [InstalledApplication]? = nil,
@@ -29,22 +35,77 @@ final class InstalledAppIndex: ObservableObject {
         self.roots = roots
         self.applications = applications ?? []
         hasStarted = applications != nil
+        if applications != nil { lastScanDate = Date() }
+    }
+
+    deinit {
+        for observer in workspaceObservers {
+            NSWorkspace.shared.notificationCenter.removeObserver(observer)
+        }
     }
 
     func start() {
         guard !hasStarted else { return }
         hasStarted = true
+        refresh(force: true)
+        let center = NSWorkspace.shared.notificationCenter
+        let names: [Notification.Name] = [
+            NSWorkspace.didLaunchApplicationNotification,
+            NSWorkspace.didTerminateApplicationNotification
+        ]
+        for name in names {
+            let observer = center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                self?.refresh(maxAge: 30)
+            }
+            workspaceObservers.append(observer)
+        }
+    }
+
+    /// Rescan the application roots. Throttled so panel activations do not walk
+    /// /Applications on every keystroke, while newly installed apps become visible
+    /// without restarting Luma.
+    func refresh(maxAge: TimeInterval = 30, force: Bool = false) {
+        if !force, let lastScanDate, Date().timeIntervalSince(lastScanDate) < maxAge {
+            return
+        }
+        if isScanning {
+            pendingRefresh = true
+            return
+        }
+        isScanning = true
         let roots = roots
         DispatchQueue.global(qos: .utility).async { [weak self] in
-            let applications = Self.scan(roots: roots)
+            let scanned = Self.scan(roots: roots)
             DispatchQueue.main.async {
-                self?.applications = applications
+                guard let self else { return }
+                self.isScanning = false
+                self.lastScanDate = Date()
+                if scanned != self.applications {
+                    self.applications = scanned
+                }
+                if self.pendingRefresh {
+                    self.pendingRefresh = false
+                    self.refresh(force: true)
+                }
             }
         }
     }
 
     func search(_ query: String, limit: Int = 12) -> [InstalledApplication] {
-        Array(applications.lazy.filter { $0.matches(query) }.prefix(limit))
+        let ranked = applications.compactMap { application -> (InstalledApplication, Int)? in
+            guard let score = SearchMatcher.score(
+                query: query,
+                title: application.name,
+                keywords: application.bundleIdentifier.map { [$0] } ?? []
+            ) else { return nil }
+            return (application, score)
+        }
+        .sorted { lhs, rhs in
+            lhs.1 == rhs.1
+                ? lhs.0.name.localizedStandardCompare(rhs.0.name) == .orderedAscending
+                : lhs.1 > rhs.1
+        }
+        return Array(ranked.prefix(limit).map(\.0))
     }
 
     static func scan(roots: [URL], fileManager: FileManager = .default) -> [InstalledApplication] {

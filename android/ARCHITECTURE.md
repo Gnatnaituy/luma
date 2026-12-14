@@ -13,13 +13,15 @@
 - `androidx.compose` 编译器走 Kotlin 2.0 的 compose-compiler Gradle 插件（`org.jetbrains.kotlin.plugin.compose`）。
 - 发现式寻址只用系统 `android.net.nsd.NsdManager`（API 26+）与 `android.net.wifi.WifiManager.MulticastLock`（仅旧系统短暂持有），不引入第三方发现库。
 - Manifest 权限：现有 `INTERNET` 之外新增 `CHANGE_WIFI_MULTICAST_STATE`（仅 API < 34 的 NSD 解析短暂持 `MulticastLock`）、`ACCESS_NETWORK_STATE` 与 `ACCESS_WIFI_STATE`（当前代码未直接调用，为后续监听网络切换/刷新候选端点预留），均属普通权限。**不申请**定位、`NEARBY_WIFI_DEVICES` 或 `ACCESS_LOCAL_NETWORK`：NSD 浏览在 API 26–36 不需要定位权限；targetSdk 36 通过 `INTERNET` 获得本地网络访问（API 37 / Android 17 对 targetSdk 37+ 才强制本地网络权限，届时另行评估）。
+- 系统分享入口（`ACTION_SEND`/`ACTION_SEND_MULTIPLE`）与快捷设置磁贴（`SyncTileService`）**不新增 `uses-permission`**：`content://` 依赖分享方临时读授权；磁贴 service 用签名级权限 `android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"` 由系统绑定（详见 `MANIFEST_ADDITIONS.md`）。
 
 ## 2. 包结构与所有权
 
 ```
 app/src/main/java/app/luma/android/
 ├── LumaApp.kt                    # Application；创建 AppGraph
-├── MainActivity.kt                # 单 Activity + Compose 导航
+├── MainActivity.kt                # 单 Activity + Compose 导航；系统分享入口（SEND/SEND_MULTIPLE）与待发送队列
+├── SyncTileService.kt             # 整合层：快捷设置磁贴（触发 SyncCoordinator.syncOnce，反映同步状态）
 ├── AppGraph.kt                    # 手工依赖装配（骨架层）
 ├── core/
 │   ├── l10n/L10n.kt              # 骨架层
@@ -47,8 +49,9 @@ app/src/main/java/app/luma/android/
 │   ├── calendar/                 # 日历功能模块
 │   ├── stocks/                   # 股票功能模块
 │   ├── twofactor/                # 两步验证功能模块
-│   └── transfer/                 # 文件传输功能模块（TransferServer 运行期间注册 NSD 广告）
-└── settings/SettingsScreen.kt    # 整合层（设置 + 配对扫码）
+│   └── transfer/                 # 文件传输功能模块（TransferServer 运行期间注册 NSD 广告；
+│                                 #   SharePayload.kt = 系统分享解析/缓存落地纯逻辑）
+└── settings/SettingsScreen.kt    # 整合层（设置 + 配对扫码 + 连接诊断）
 ```
 
 ## 3. 核心契约（骨架层实现，功能模块消费）
@@ -322,7 +325,15 @@ suspend fun resolvePairingCandidates(invite: Pairing.Invite, endpointResolver: L
 
 ### 4.1 日历（feature/calendar）
 
-移植 `CalendarService.swift` + `CalendarEventStore.swift`：月历（农历角标 `android.icu.util.ChineseCalendar`、节气 2000–2099 系数表、公历/农历/传统节日、2025–2026 法定节假日表）、事件 CRUD（`reminderLead` 分钟枚举与 Mac 一致：0/5/15/30/60/1440）、`AlarmManager` 提醒 + `BroadcastReceiver` + 通知渠道。事件 JSON 字段与 Mac 完全一致（`title/date/reminderLead/createdAt`）。
+移植 `CalendarService.swift` + `CalendarEventStore.swift`：月历（农历角标 `android.icu.util.ChineseCalendar`、节气 2000–2099 系数表、公历/农历/传统节日、2025–2026 法定节假日表）、事件 CRUD（`reminderLead` 分钟枚举与 Mac 一致：0/5/15/30/60/1440）、`AlarmManager` 提醒 + `BroadcastReceiver` + 通知渠道。
+
+**事件 payload / 重复规则（`CalendarModels.kt`，同步协议 §5 `calendar.events`）**
+
+- `LumaCalendarEvent` 字段：`title`、`date`（首次发生，epoch 秒）、`reminderLead`（null=不提醒）、`createdAt`、可选 `recurrence: CalendarRecurrence?`（`daily`/`weekly`/`monthly`/`yearly`；null=不重复）。`EventCodec.buildPayload` 在 `recurrence == null` 时**省略**该字段（与 Mac `encodeIfPresent` 一致），非空时写小写字符串；`eventFromPayload` 对缺省/未知/非字符串取值按 null 读取（前向兼容，不丢弃整条事件）。`EventFileCodec`、`buildRecord`、`applyRecords` 与旧 `events.json` 全部保留/兼容该字段；更新事件时传 `recurrence = null` 表示清除重复规则。
+- `CalendarRecurrenceExpander`（纯函数，JVM 可测）展开规则：从 `date` 当天起只向未来展开、不设结束日期；发生时刻沿用 `date` 的本地时/分/秒；`daily` 每天；`weekly` 每 7 天同一星期；`monthly` 每月同一日（当月无该日则跳过，如 1/31 → 3/31，不补 2/28）；`yearly` 每年同月同日（2/29 仅闰年）。非重复事件仅首次发生日命中一次。产物 `CalendarOccurrence(event, dateMillis)`；`occurrencesByDay(events, rangeStart, rangeEnd)` 返回按天聚合的发生（key=当天 0 点毫秒，升序），日/周/月任意区间均可用。
+- `CalendarEventStore` 查询：`occurrencesOn(dayMillis)`（含重复展开，按发生时刻升序；`eventsOn` 为其事件投影，旧调用兼容）、`occurrenceCountsByDay(start, end)`。`CalendarScreen` 的**月视图圆点计数**（当前可见网格区间）与**选中日事件列表**均走展开结果；事件行显示时间/提醒/重复标签；编辑器增加「重复」下拉（不重复/每天/每周/每月/每年），重复事件按整个系列编辑与删除（删除确认与编辑器提示说明系列语义）。
+- **提醒**：每个事件仍只有一条 AlarmManager 排期（`PendingIntent` requestCode = eventId），重复事件按首次发生 `date` 排期一次，后续发生不重复提醒；这是当前单事件闹钟模型的已知限制（编辑器/删除文案同步提示）。
+- 单测：`CalendarRecurrenceTest` 覆盖编解码 round-trip、缺省省略、未知/畸形取值前向兼容、旧 `events.json`、四种重复规则（含 1/31 月度跳过、2/29 闰年）、本地时/分保持、日列表跨事件按发生时刻排序、月视图计数与商店 `occurrencesOn`/`eventsOn`、同步 payload 保留、提醒只排一次；既有 `CalendarDataTest`/`CalendarEventStoreTest` 保持通过。
 
 ### 4.2 股票（feature/stocks）
 
@@ -350,6 +361,14 @@ suspend fun resolvePairingCandidates(invite: Pairing.Invite, endpointResolver: L
 
   发送前用 `endpointResolver.candidatesFor(paired)`（发现 → 最近成功 → 初始地址；无 resolver 时后两者）；**仅 `announce` 阶段**因网络错误（`IOException`）切换候选；`announce` 回包通过 AEAD 验证后固定端点（无论 `accepted` 与否，均证明对端持有密钥且 token 有效，回调 `onEndpointConfirmed` 更新最近成功端点），`chunk`/`finish` 中途失败不换地址重试；401 在任意阶段不换候选、不重试，回调 `onUnauthorized`（`TransferScreen` 里 `settings.clearPaired()` → `onPairingCleared` 停服务/广告），返回需重新配对的失败；被拒（`accepted=false`）、校验失败、响应异常不换候选。
 - 传输监听/发送均只面向私网/回环地址；候选 host 经 `Pairing.isLocalHost` 校验；TXT 广告不含密钥/token/proof。
+- **系统分享入口（Android → Mac，`SharePayload.kt` + `MainActivity` + `TransferScreen`）**：
+  - `AndroidManifest.xml` 给 `MainActivity`（`singleTop`）加 `ACTION_SEND` / `ACTION_SEND_MULTIPLE`（`mimeType="*/*"`、`DEFAULT`）两个 intent-filter；不新增权限。`content://` 由分享方临时读授权，`ContentResolver.openInputStream` 读取。
+  - 纯解析 `ShareIntentParser`（JVM 可测）：文本取 `EXTRA_TEXT`（空白/缺省时回退 `ClipData` 文本），主题取 `EXTRA_SUBJECT`（去空白）；`EXTRA_STREAM` 单 Uri 或多 Uri 与 `ClipData` URI 合并、保序去重；`mimeType` 为通配类型时视为未指定；空内容返回 null。`SharePayload.composedText()` 在同时有主题与正文时发送 `"主题\n\n正文"`，只有主题时发送主题；`itemCount` = 文本 1 项 + 文件 URI 数。
+  - Android 适配层 `ShareIntentReader` 从 `Intent` 读上述字段（兼容 `EXTRA_STREAM` 为 `Uri`/`Iterable`/数组、`ClipData` 纯文本兜底），生成 `PendingShare(id, payload)`（`@Serializable`，Activity 在 `onSaveInstanceState` 保存、重建时恢复，避免旋转/进程回收重复发送）。
+  - `MainActivity` 持有 `pendingShares`（Activity 级 `SnapshotStateList`）：`onCreate`（无 saved state 时）与 `onNewIntent` 解析分享并切到传输页（复用 `openTransferSignal`）；`TransferScreen` 接收 `pendingShares/onShareConsumed/onOpenSettings`，每次只处理队首一条，入队成功后回调 `onShareConsumed` 移除，避免并发改列表导致重复入队。
+  - 发送复用现有 `enqueueSend`/`TransferClient`：文本走 `sendText`；文件先经 `ShareFileStaging` 以 64 KiB 缓冲流式复制到 `cacheDir/share-incoming/`（累计超 4 GiB 中止、失败清理半成品，文案 `transfer_share_unreadable`/`transfer_share_too_large`），再以本地文件作为 `openStream` 发送，发送结束（成功/失败）删除缓存副本；复制失败记为失败队列项 + `TransferRecord(status=failed)`，不静默。
+  - **未配对**：内容保留在 `pendingShares` 不发送；传输页显示「有 N 项分享内容等待发送」卡与「去配对」按钮（`onOpenSettings` 切到设置页）；配对完成回到传输页后 `LaunchedEffect` 自动发送并消费队列。分享内容不持久化到磁盘（进程被杀即丢弃；已入队发送的队列/记录行为与手动发送一致）。
+  - 测试：`SharePayloadTest` 覆盖文本/主题/多文件/ClipData 兜底/去重/空内容/MIME 选择/文件名兜底/序列化 round-trip；真机分享面板与 `content://` 运行时授权需真机验证（JVM 单测不覆盖 `ContentResolver`/`Intent` 适配层）。
 
 ## 5. 整合层
 
@@ -363,5 +382,12 @@ suspend fun resolvePairingCandidates(invite: Pairing.Invite, endpointResolver: L
   - 前台自动同步：`ON_START` 调 `enableAutoForeground(autoSyncEnabled)` 并触发 `syncOnce()`；重叠触发由协调器的单飞保护串行化；失败静默、状态在设置页可见。
   - 401：同步路径由协调器清配对、传输路径由 `TransferClient.onUnauthorized` 清配对 → 均触发 `onPairingCleared` 停传输服务/广告 → 设置页/传输页回到未配对状态并展示失败原因。
   - 传输通知点击：`PendingIntent` 带 `EXTRA_OPEN_TRANSFER`，`MainActivity` 收到后切到传输页。
+  - 系统分享：`ACTION_SEND`/`ACTION_SEND_MULTIPLE` 进入后解析为 `PendingShare` 加入 Activity 级 `pendingShares` 并切到传输页；`onNewIntent` 在 Activity 存活时同样处理；重建时从 `savedInstanceState` 恢复待发送队列（不再解析原 Intent）。`onShareConsumed` 从队列移除已入队项。
+  - 快捷设置磁贴未配对：带着 `EXTRA_OPEN_SETTINGS` 打开 `MainActivity`，收到后直接切到设置页（`openSettingsSignal`）。
+- **`SyncTileService`**（`SyncTileService.kt` + manifest service `BIND_QUICK_SETTINGS_TILE`/`QS_TILE` + `drawable/ic_qs_sync.xml` + `values/strings.xml`/`values-en/strings.xml` 的 `qs_*` 文案）：点按调用 `AppGraph.syncCoordinator.syncOnce()`（与前台/手动同步共用单飞保护）；监听期间收集 `SyncCoordinator.state` 更新磁贴：运行中 `STATE_ACTIVE`+「正在同步…」、成功 `STATE_INACTIVE`+「已同步」+上次同步时刻、失败 `STATE_INACTIVE`+「同步失败」+错误原因（`subtitle` 与无障碍描述）、未配对 `STATE_UNAVAILABLE`+点按打开设置页、空闲显示 `Luma 同步`+已配对端点。`onStopListening`/`onDestroy` 取消收集协程，不泄漏。
 - **`SettingsScreen` / `PairingScanScreen`**：局域网同步（配对/状态/手动同步/撤销）；调用 `pairWithMac(settings, invite, endpointResolver)`（扫码与手动粘贴共用同一路径）；`parseManualPairingText` 接受整段 `luma://` 链接与 Mac 三行手动文本（`host:port` / key / `mac=`，也兼容第三行为 36 位 UUID）；配对成功保存 `seed = 邀请地址`、`host/port = 实际成功端点`；解除配对调用 `clearPaired()` 触发统一清理；401 后展示重新配对提示（失败原因来自协调器/传输结果）。两步验证密钥同步开关、版本与同步内容说明不变。
+  - **连接诊断卡**（已配对/未配对均展示）：已配对时显示最近成功端点 `host:port`、配对初始地址 `seedHost:seedPort`、上次同步时间/状态；`SyncState.Error` 时在诊断卡展示错误原因与「重试同步」按钮（`syncOnce()`）；始终展示 OEM 联网权限与 macOS 本地网络排障指引，并提供「打开应用设置」跳系统应用详情页。第一张状态卡保留状态胶囊/同步/解除配对；错误文案集中在诊断卡（不再重复显示）。
 - **`TransferScreen`**：接收开关/状态基于 `TransferServer`；配对后启动服务（幂等，`LaunchedEffect(pairing != null)` 与 `handlePaired` 双保险），未配对不启动；用 `pairingEpoch` 在端点确认/401 后重读 `settings.paired`，失败原因 `lastSendError` 在回到未配对卡时仍展示；发送时用 `endpointResolver` 构造 `TransferClient(paired, endpointResolver, onEndpointConfirmed, onUnauthorized)`；`onEndpointConfirmed` → `settings.updatePairedEndpoint`；`onUnauthorized` → `settings.clearPaired()`；发送失败（含 401、全部候选网络失败、被拒、校验失败）在队列与传输记录中明确展示，不静默；24h TTL 仅 Mac 侧提示，不拦截发送。
+  - 分享队列：`pendingShares` 非空且未配对时显示待发送卡（N 项 + 提示 + 「去配对」）；已配对时 `LaunchedEffect(pairing != null, nextShare?.id)` 处理队首一条（`enqueueShare`：文本走 `sendText`，文件经 `ShareFileStaging` 复制到 cache 后 `sendFile`，发送结束删除缓存），成功后 `onShareConsumed` 移除；文件准备失败进入失败队列与传输记录。现有手动选文件/发文本/记录打开分享行为不变。
+
+**测试**：`./gradlew test`（`JAVA_HOME` = JDK 21，本机 `local.properties` 指向 Android SDK）。本次新增 `feature/calendar/CalendarRecurrenceTest` 与 `feature/transfer/SharePayloadTest`；全部 JVM 单测（含既有同步/传输/日历/股票/2FA/发现）通过。真机/模拟器端的系统分享面板、`content://` 授权、快捷设置磁贴与 OEM 联网权限界面无法由 JVM 单测覆盖，需在真机验证。

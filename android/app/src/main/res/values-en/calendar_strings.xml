@@ -21,11 +21,15 @@
     <string name="calendar_reminder">Reminder</string>
     <string name="calendar_no_reminder">No Reminder</string>
     <string name="calendar_reminder_overdue">The reminder time has passed; no notification will be sent</string>
+    <string name="calendar_recurrence">Repeat</string>
+    <string name="calendar_recurrence_none">Does not repeat</string>
+    <string name="calendar_recurrence_series_hint">Recurring events are edited or deleted as a whole series; the reminder is scheduled only for the first occurrence.</string>
     <string name="calendar_cancel">Cancel</string>
     <string name="calendar_save">Save</string>
     <string name="calendar_delete">Delete</string>
     <string name="calendar_delete_event_title">Delete Event?</string>
     <string name="calendar_delete_event_message">Delete “%1$s” (%2$s)? Its scheduled reminder will also be canceled.</string>
+    <string name="calendar_delete_event_recurring_message">Delete all occurrences of the recurring event “%1$s” (including %2$s)? Its scheduled reminder will also be canceled.</string>
     <string name="calendar_no_events">No events for this day</string>
     <string name="calendar_legend_today">Today</string>
     <string name="calendar_legend_event">Event</string>

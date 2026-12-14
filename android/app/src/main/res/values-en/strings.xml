@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Integration-layer strings, English (Chinese in values/strings.xml). -->
+<resources>
+    <!-- Quick Settings tile: trigger a sync and reflect its state -->
+    <string name="qs_sync_label">Luma Sync</string>
+    <string name="qs_sync_running">Syncing…</string>
+    <string name="qs_sync_running_hint">Syncing with your Mac</string>
+    <string name="qs_sync_ok">Synced</string>
+    <string name="qs_sync_ok_hint">Last synced %1$s</string>
+    <string name="qs_sync_error">Sync failed</string>
+    <string name="qs_sync_unpaired">Luma not paired</string>
+    <string name="qs_sync_unpaired_hint">Tap to open Luma and pair your Mac</string>
+    <string name="qs_sync_idle_hint">Tap to sync now</string>
+</resources>

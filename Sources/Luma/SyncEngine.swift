@@ -714,6 +714,9 @@ final class SyncEngine: ObservableObject {
         if let lead = event.reminderLead {
             values["reminderLead"] = .number(Double(lead.rawValue))
         }
+        if let recurrence = event.recurrence {
+            values["recurrence"] = .string(recurrence.rawValue)
+        }
         return .object(values)
     }
 
@@ -726,12 +729,15 @@ final class SyncEngine: ObservableObject {
         let lead = object["reminderLead"]?.numberValue
             .flatMap(Int.init)
             .flatMap(CalendarReminderLead.init(rawValue:))
+        let recurrence = object["recurrence"]?.stringValue
+            .flatMap(CalendarRecurrence.init(rawValue:))
         return LumaCalendarEvent(
             id: id,
             title: title,
             date: SyncTime.date(fromEpochSeconds: date),
             reminderLead: lead,
-            createdAt: SyncTime.date(fromEpochSeconds: createdAt)
+            createdAt: SyncTime.date(fromEpochSeconds: createdAt),
+            recurrence: recurrence
         )
     }
 

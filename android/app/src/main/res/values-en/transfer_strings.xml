@@ -27,4 +27,10 @@
     <string name="transfer_file_missing">The file is no longer available</string>
     <string name="transfer_open_failed">No app can open this file</string>
     <string name="transfer_send_empty_text">Nothing to send</string>
+    <!-- System share target (ACTION_SEND / ACTION_SEND_MULTIPLE) -->
+    <string name="transfer_share_pending_title">%1$d shared item(s) waiting to send</string>
+    <string name="transfer_share_pending_hint">Pair your Mac first. The shared content will be sent automatically once pairing completes.</string>
+    <string name="transfer_share_pending_action">Pair Mac</string>
+    <string name="transfer_share_unreadable">Can’t read the shared file</string>
+    <string name="transfer_share_too_large">The file exceeds the 4 GiB limit</string>
 </resources>

@@ -22,11 +22,15 @@
     <string name="calendar_reminder">提醒时间</string>
     <string name="calendar_no_reminder">不提醒</string>
     <string name="calendar_reminder_overdue">提醒时间已过，保存后不会发送通知</string>
+    <string name="calendar_recurrence">重复</string>
+    <string name="calendar_recurrence_none">不重复</string>
+    <string name="calendar_recurrence_series_hint">重复事件按整个系列编辑或删除；提醒只按首次发生时间排期。</string>
     <string name="calendar_cancel">取消</string>
     <string name="calendar_save">保存</string>
     <string name="calendar_delete">删除</string>
     <string name="calendar_delete_event_title">删除事件？</string>
     <string name="calendar_delete_event_message">将删除「%1$s」（%2$s），已排期的提醒会一并取消。</string>
+    <string name="calendar_delete_event_recurring_message">将删除重复事件「%1$s」的全部发生（含 %2$s），已排期的提醒会一并取消。</string>
     <string name="calendar_no_events">当天还没有事件</string>
     <string name="calendar_legend_today">今天</string>
     <string name="calendar_legend_event">事件</string>

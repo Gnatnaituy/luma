@@ -12,13 +12,20 @@ final class SystemCalendarReminderScheduler: CalendarReminderScheduling {
         return UNUserNotificationCenter.current()
     }()
 
-    static func identifier(for eventID: UUID) -> String {
-        identifierPrefix + eventID.uuidString
+    static func identifier(for eventID: UUID, occurrence: Date? = nil) -> String {
+        let base = identifierPrefix + eventID.uuidString
+        guard let occurrence else { return base }
+        let milliseconds = Int64((occurrence.timeIntervalSince1970 * 1_000).rounded())
+        return base + "." + String(milliseconds)
     }
 
     static func eventID(from identifier: String) -> UUID? {
         guard identifier.hasPrefix(identifierPrefix) else { return nil }
-        return UUID(uuidString: String(identifier.dropFirst(identifierPrefix.count)))
+        let remainder = String(identifier.dropFirst(identifierPrefix.count))
+        guard remainder.count >= 36 else { return nil }
+        let uuidPart = String(remainder.prefix(36))
+        if remainder.count > 36, !remainder.hasPrefix(uuidPart + ".") { return nil }
+        return UUID(uuidString: uuidPart)
     }
 
     func currentStatus(_ completion: @escaping (CalendarNotificationStatus) -> Void) {
@@ -60,7 +67,7 @@ final class SystemCalendarReminderScheduler: CalendarReminderScheduling {
         )
         let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
         let request = UNNotificationRequest(
-            identifier: Self.identifier(for: reminder.eventID),
+            identifier: Self.identifier(for: reminder.eventID, occurrence: reminder.occurrence),
             content: content,
             trigger: trigger
         )
@@ -73,9 +80,23 @@ final class SystemCalendarReminderScheduler: CalendarReminderScheduling {
 
     func cancel(eventIDs: [UUID]) {
         guard let center else { return }
-        let identifiers = eventIDs.map(Self.identifier(for:))
-        center.removePendingNotificationRequests(withIdentifiers: identifiers)
-        center.removeDeliveredNotifications(withIdentifiers: identifiers)
+        let prefixes = eventIDs.map { Self.identifierPrefix + $0.uuidString }
+        center.getPendingNotificationRequests { requests in
+            let matching = requests.map(\.identifier).filter { identifier in
+                prefixes.contains { identifier == $0 || identifier.hasPrefix($0 + ".") }
+            }
+            if !matching.isEmpty {
+                center.removePendingNotificationRequests(withIdentifiers: matching)
+            }
+        }
+        center.getDeliveredNotifications { notifications in
+            let matching = notifications.map(\.request.identifier).filter { identifier in
+                prefixes.contains { identifier == $0 || identifier.hasPrefix($0 + ".") }
+            }
+            if !matching.isEmpty {
+                center.removeDeliveredNotifications(withIdentifiers: matching)
+            }
+        }
     }
 
     func cancelAll() {

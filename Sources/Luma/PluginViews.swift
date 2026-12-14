@@ -15,7 +15,6 @@ struct PluginDetailView: View {
     @ObservedObject var calendarEvents: CalendarEventStore
     @ObservedObject var transfer: TransferManager
     let selectedText: String
-    let arrangeWindow: (WindowLayout) -> Void
     let pasteClipboardEntry: (ClipboardEntry) -> Void
     let dismiss: () -> Void
 
@@ -32,7 +31,6 @@ struct PluginDetailView: View {
         case .weather: WeatherPluginView(store: weather)
         case .calendar: CalendarPluginView(store: calendarEvents)
         case .transfer: TransferPluginView(transfer: transfer)
-        case .windows: WindowManagementPluginView(arrange: arrangeWindow)
         }
     }
 }

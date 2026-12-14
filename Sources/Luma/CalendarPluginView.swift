@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 private enum LumaCalendarViewMode: String, CaseIterable {
     case week
@@ -22,6 +23,7 @@ private enum LumaCalendarEventEditor: Equatable {
 
 struct CalendarPluginView: View {
     @ObservedObject var store: CalendarEventStore
+    @StateObject private var holidayData = HolidayDataStore.shared
 
     @State private var displayedMonth = LumaCalendarData.startOfMonth(Date())
     @State private var selectedDate = LumaCalendarData.startOfDay(Date())
@@ -30,8 +32,11 @@ struct CalendarPluginView: View {
     @State private var draftTitle = ""
     @State private var draftTime = Date()
     @State private var draftReminder: CalendarReminderLead? = .fiveMinutes
+    @State private var draftRecurrence: CalendarRecurrence?
     /// 待确认删除的事件；非空时弹出二次确认。
     @State private var pendingDeletion: LumaCalendarEvent?
+    @State private var calendarNotice = ""
+    @State private var isShowingNotice = false
 
     private var columns: [GridItem] {
         Array(repeating: GridItem(.flexible(), spacing: dayCellSpacing), count: 7)
@@ -85,19 +90,40 @@ struct CalendarPluginView: View {
     /// 当月格子里每天的事件数量，供小圆点标记与无障碍标签复用。
     private var eventCountsByDay: [Date: Int] {
         var counts: [Date: Int] = [:]
-        for event in store.events {
-            counts[LumaCalendarData.startOfDay(event.date), default: 0] += 1
+        for day in days {
+            let count = store.events(on: day.date).count
+            if count > 0 { counts[day.date] = count }
         }
         return counts
     }
 
+    /// 年视图按显示年份逐日展开重复事件。
     private var eventDays: Set<Date> {
-        Set(eventCountsByDay.keys)
+        let year = Calendar.current.component(.year, from: displayedMonth)
+        guard let start = LumaCalendarData.date(year: year, month: 1) else { return [] }
+        let end = LumaCalendarData.addingYears(1, to: start)
+        var result = Set<Date>()
+        var day = start
+        var safety = 0
+        while day < end && safety < 370 {
+            if !store.events(on: day).isEmpty {
+                result.insert(LumaCalendarData.startOfDay(day))
+            }
+            guard let next = Calendar.current.date(byAdding: .day, value: 1, to: day) else { break }
+            day = next
+            safety += 1
+        }
+        return result
     }
 
-    /// 周视图每一列直接列出当天事件，按月分组只算一次。
+    /// 周视图每一列直接列出当天事件（含重复事件的发生日）。
     private var eventsByDay: [Date: [LumaCalendarEvent]] {
-        Dictionary(grouping: store.events) { LumaCalendarData.startOfDay($0.date) }
+        var result: [Date: [LumaCalendarEvent]] = [:]
+        for day in weekDays {
+            let events = store.events(on: day.date)
+            if !events.isEmpty { result[day.date] = events }
+        }
+        return result
     }
 
     private var dayEvents: [LumaCalendarEvent] {
@@ -175,6 +201,19 @@ struct CalendarPluginView: View {
         .onChange(of: store.focusRequest) { _, _ in
             applyFocusRequestIfNeeded()
         }
+        .onChange(of: holidayData.lastUpdateMessage) { _, message in
+            guard !message.isEmpty else { return }
+            calendarNotice = message
+            isShowingNotice = true
+        }
+        .alert(
+            L10n.text("日历", "Calendar"),
+            isPresented: $isShowingNotice
+        ) {
+            Button(L10n.text("好", "OK")) {}
+        } message: {
+            Text(calendarNotice)
+        }
         .alert(
             L10n.text("删除事件？", "Delete Event?"),
             isPresented: isConfirmingDeletion,
@@ -240,6 +279,36 @@ struct CalendarPluginView: View {
             }
             .buttonStyle(LumaIconButtonStyle(size: 30))
             .help(nextNavigationHelp)
+
+            Menu {
+                Button {
+                    importICS()
+                } label: {
+                    Label(L10n.text("导入 .ics…", "Import .ics…"), systemImage: "square.and.arrow.down")
+                }
+                Button {
+                    exportICS()
+                } label: {
+                    Label(L10n.text("导出 .ics…", "Export .ics…"), systemImage: "square.and.arrow.up")
+                }
+                Divider()
+                Button {
+                    holidayData.updateFromNetwork()
+                } label: {
+                    Label(
+                        holidayData.isUpdating
+                            ? L10n.text("正在更新节假日数据…", "Updating holiday data…")
+                            : L10n.text("更新节假日数据", "Update Holiday Data"),
+                        systemImage: "arrow.triangle.2.circlepath"
+                    )
+                }
+                .disabled(holidayData.isUpdating)
+            } label: {
+                Image(systemName: "ellipsis.circle")
+            }
+            .menuStyle(.borderlessButton)
+            .fixedSize()
+            .help(L10n.text("导入导出与节假日数据", "Import, export, and holiday data"))
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 12)
@@ -631,6 +700,7 @@ struct CalendarPluginView: View {
             title: $draftTitle,
             time: $draftTime,
             reminder: $draftReminder,
+            recurrence: $draftRecurrence,
             eventDate: draftEventDate,
             onDelete: deleteAction(for: mode),
             onCancel: closeEditor,
@@ -672,6 +742,7 @@ struct CalendarPluginView: View {
         draftTitle = ""
         draftTime = LumaCalendarData.defaultEventTime(for: selectedDate)
         draftReminder = .fiveMinutes
+        draftRecurrence = nil
         editorMode = .create
     }
 
@@ -679,6 +750,7 @@ struct CalendarPluginView: View {
         draftTitle = event.title
         draftTime = event.date
         draftReminder = event.reminderLead
+        draftRecurrence = event.recurrence
         editorMode = .edit(event.id)
     }
 
@@ -688,15 +760,72 @@ struct CalendarPluginView: View {
         let date = draftEventDate
         switch editorMode {
         case .create:
-            store.addEvent(title: title, date: date, reminderLead: draftReminder)
+            store.addEvent(
+                title: title,
+                date: date,
+                reminderLead: draftReminder,
+                recurrence: draftRecurrence
+            )
         case .edit(let id):
-            store.updateEvent(id: id, title: title, date: date, reminderLead: draftReminder)
+            store.updateEvent(
+                id: id,
+                title: title,
+                date: date,
+                reminderLead: draftReminder,
+                recurrence: draftRecurrence
+            )
         }
         closeEditor()
     }
 
     private func closeEditor() {
         editorMode = nil
+    }
+
+    // MARK: - ICS 导入导出与节假日更新
+
+    private func importICS() {
+        let panel = NSOpenPanel()
+        if let type = UTType(filenameExtension: "ics") {
+            panel.allowedContentTypes = [type]
+        }
+        panel.allowsMultipleSelection = false
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            let text = try String(contentsOf: url, encoding: .utf8)
+            let count = store.importICS(text)
+            calendarNotice = count > 0
+                ? L10n.text("已导入 \(count) 个事件", "Imported \(count) events")
+                : L10n.text("没有找到可导入的事件", "No importable events found")
+        } catch {
+            calendarNotice = L10n.text(
+                "导入失败：\(error.localizedDescription)",
+                "Import failed: \(error.localizedDescription)"
+            )
+        }
+        isShowingNotice = true
+    }
+
+    private func exportICS() {
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = "Luma-Calendar.ics"
+        if let type = UTType(filenameExtension: "ics") {
+            panel.allowedContentTypes = [type]
+        }
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            try store.exportICS().write(to: url, atomically: true, encoding: .utf8)
+            calendarNotice = L10n.text(
+                "已导出到 \(url.lastPathComponent)",
+                "Exported to \(url.lastPathComponent)"
+            )
+        } catch {
+            calendarNotice = L10n.text(
+                "导出失败：\(error.localizedDescription)",
+                "Export failed: \(error.localizedDescription)"
+            )
+        }
+        isShowingNotice = true
     }
 
     // MARK: - 通知定位
@@ -715,6 +844,7 @@ struct LumaCalendarEventEditorRow: View {
     @Binding var title: String
     @Binding var time: Date
     @Binding var reminder: CalendarReminderLead?
+    @Binding var recurrence: CalendarRecurrence?
     /// 保存后事件的实际日期，用来判断提醒时间是否已经过去。
     let eventDate: Date
     /// 编辑已有事件时才提供删除入口。
@@ -771,6 +901,18 @@ struct LumaCalendarEventEditorRow: View {
             .help(L10n.text("提醒时间", "Reminder"))
             .accessibilityLabel(L10n.text("提醒时间", "Reminder"))
 
+            Picker("", selection: $recurrence) {
+                Text(L10n.text("不重复", "Never")).tag(CalendarRecurrence?.none)
+                ForEach(CalendarRecurrence.allCases) { rule in
+                    Text(rule.title).tag(CalendarRecurrence?.some(rule))
+                }
+            }
+            .labelsHidden()
+            .pickerStyle(.menu)
+            .fixedSize()
+            .help(L10n.text("重复", "Repeat"))
+            .accessibilityLabel(L10n.text("重复", "Repeat"))
+
             if isReminderOverdue {
                 Image(systemName: "exclamationmark.circle.fill")
                     .font(.system(size: 12, weight: .semibold))
@@ -823,6 +965,12 @@ private struct LumaCalendarEventRow: View {
     let onDelete: () -> Void
     @State private var isHovering = false
 
+    private var eventDetailText: String {
+        let reminder = event.reminderLead?.title ?? L10n.text("不提醒", "No Reminder")
+        guard let recurrence = event.recurrence else { return reminder }
+        return recurrence.title + L10n.text(" · ", " · ") + reminder
+    }
+
     var body: some View {
         HStack(spacing: 10) {
             HStack(spacing: 10) {
@@ -840,7 +988,7 @@ private struct LumaCalendarEventRow: View {
 
                 Spacer(minLength: 8)
 
-                Text(event.reminderLead?.title ?? L10n.text("不提醒", "No Reminder"))
+                Text(eventDetailText)
                     .font(.system(size: 10))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)

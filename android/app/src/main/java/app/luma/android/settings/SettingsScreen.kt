@@ -1,5 +1,9 @@
 package app.luma.android.settings
 
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings as AndroidSettings
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
@@ -23,6 +27,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -87,7 +92,10 @@ import com.google.zxing.MultiFormatReader
 import com.google.zxing.PlanarYUVLuminanceSource
 import com.google.zxing.common.HybridBinarizer
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
 import java.util.Base64
+import java.util.Date
+import java.util.Locale
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -113,6 +121,7 @@ fun SettingsScreen(
     endpointResolver: LanEndpointResolver? = null,
 ) {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     val syncState by coordinator.state.collectAsState()
     var autoSync by remember { mutableStateOf(settings.autoSyncEnabled) }
     var syncSecrets by remember { mutableStateOf(twofactorSettings.syncSecretsEnabled) }
@@ -315,14 +324,6 @@ fun SettingsScreen(
                             )
                         }
                     }
-                    if (syncState is SyncState.Error) {
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Text(
-                            text = (syncState as SyncState.Error).reason,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error,
-                        )
-                    }
                     Spacer(modifier = Modifier.height(12.dp))
                     Box(
                         modifier = Modifier
@@ -357,6 +358,15 @@ fun SettingsScreen(
                     )
                 }
             }
+        }
+
+        item {
+            ConnectionDiagnosticsCard(
+                paired = settings.paired,
+                syncState = syncState,
+                onRetry = { scope.launch { coordinator.syncOnce() } },
+                onOpenAppSettings = { openAppSettings(context) },
+            )
         }
 
         item {
@@ -436,6 +446,141 @@ fun SettingsScreen(
             )
         }
     }
+}
+
+/**
+ * 连接诊断卡：最近成功端点 / 配对初始地址 / 上次同步 / 同步错误与重试 /
+ * 厂商联网权限与 macOS 本地网络提示。
+ *
+ * - 端点来自 [SyncSettingsStore.paired]（同步/传输成功后自动刷新 last-known-good）；
+ * - 错误来自协调器 [SyncState.Error]，重试直接调用 `syncOnce()`（单飞保护，与前台同步不重复请求）；
+ * - 「打开应用设置」跳系统应用详情页，方便在 OEM 的联网权限里放行 Luma。
+ */
+@Composable
+private fun ConnectionDiagnosticsCard(
+    paired: SyncSettingsStore.PairedInfo?,
+    syncState: SyncState,
+    onRetry: () -> Unit,
+    onOpenAppSettings: () -> Unit,
+) {
+    LumaCard(contentPadding = 16.dp) {
+        Text(
+            text = L10n.t(zh = "连接诊断", en = "Connection diagnostics"),
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        if (paired != null) {
+            DiagnosticRow(
+                label = L10n.t(zh = "最近成功端点", en = "Last known endpoint"),
+                value = "${paired.host}:${paired.port}",
+            )
+            DiagnosticRow(
+                label = L10n.t(zh = "配对初始地址", en = "Pairing seed"),
+                value = "${paired.seedHost}:${paired.seedPort}",
+            )
+            DiagnosticRow(
+                label = L10n.t(zh = "上次同步", en = "Last sync"),
+                value = when (val state = syncState) {
+                    is SyncState.Ok -> formatSyncTime(state.at)
+                    SyncState.Running -> L10n.t(zh = "同步中…", en = "Syncing…")
+                    is SyncState.Error -> L10n.t(zh = "同步失败", en = "Failed")
+                    SyncState.Unpaired -> L10n.t(zh = "未配对", en = "Unpaired")
+                    SyncState.Idle -> L10n.t(zh = "尚未同步", en = "Not synced yet")
+                },
+            )
+        } else {
+            Text(
+                text = L10n.t(
+                    zh = "配对后这里会显示最近成功端点与配对初始地址，便于排查连接问题。",
+                    en = "Once paired, this shows the last known endpoint and the pairing seed for troubleshooting.",
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        val error = syncState as? SyncState.Error
+        if (error != null) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = error.reason,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            OutlinedButton(
+                onClick = onRetry,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(text = L10n.t(zh = "重试同步", en = "Retry sync"))
+            }
+        }
+        Spacer(modifier = Modifier.height(12.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(MaterialTheme.colorScheme.outlineVariant),
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+        Text(
+            text = L10n.t(
+                zh = "连不上 Mac 时依次检查：手机与 Mac 连接同一 Wi-Fi（非访客/AP 隔离网络）、关闭 VPN、Mac 端已开启局域网同步。" +
+                    "OPPO / 一加 / vivo 等机型可能默认禁止「未知来源应用」联网，请在系统「应用管理 → Luma → 联网权限 / 无线数据」中放行；" +
+                    "其他厂商可在「应用联网控制」中允许 Luma 使用 WLAN。macOS 首次连接时请允许「本地网络」访问。",
+                en = "If you can't reach your Mac: put both devices on the same Wi-Fi (not a guest/isolated network), " +
+                    "turn VPN off, and enable LAN Sync in Luma for Mac. Some OEMs (OPPO/OnePlus/vivo and others) block " +
+                    "network access for sideloaded apps by default — allow Luma to use Wi-Fi in system app/network settings " +
+                    "(“App management → Luma → Network access / Wi-Fi data”). On macOS, allow Local Network access the first time.",
+            ),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        OutlinedButton(
+            onClick = onOpenAppSettings,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(text = L10n.t(zh = "打开应用设置", en = "Open app settings"))
+        }
+    }
+}
+
+@Composable
+private fun DiagnosticRow(label: String, value: String) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 3.dp),
+        verticalAlignment = Alignment.Top,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.width(96.dp),
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+private fun formatSyncTime(atSeconds: Double): String =
+    SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date((atSeconds * 1000).toLong()))
+
+/** 打开系统「应用详情」页（OPPO/一加/vivo 等的联网权限入口通常在此）。 */
+private fun openAppSettings(context: Context) {
+    val intent = Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+        data = Uri.fromParts("package", context.packageName, null)
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    runCatching { context.startActivity(intent) }
 }
 
 /** 配对扫码页：CameraX + zxing 解析 luma://pair 载荷，或手动粘贴。

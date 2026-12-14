@@ -140,7 +140,12 @@ struct SyncApplyTests {
         let (defaults, suite) = makeDefaults()
         defer { defaults.removePersistentDomain(forName: suite) }
 
-        let calendar = CalendarEventStore(defaults: defaults, scheduler: InactiveReminderScheduler())
+        let calendar = CalendarEventStore(
+            defaults: defaults,
+            scheduler: InactiveReminderScheduler(),
+            storageDirectory: FileManager.default.temporaryDirectory
+                .appendingPathComponent("LumaSyncApplyTests-" + UUID().uuidString, isDirectory: true)
+        )
         let weather = WeatherStore(records: [], defaults: defaults)
         let stocks = StockStore(records: [], defaults: defaults)
         let twoFactor = TwoFactorStore(defaults: defaults, secrets: InMemoryTwoFactorSecretStore())

@@ -104,11 +104,21 @@ class CalendarEventStore(
 
     // ---- 查询 ----
 
-    /** 指定日（epoch 毫秒，取当天 0 点比较）的事件，按时间升序。 */
-    fun eventsOn(dayMillis: Long): List<LumaCalendarEvent> {
-        val target = CalendarData.startOfDay(dayMillis)
-        return current.filter { CalendarData.startOfDay(it.dateMillis()) == target }
-    }
+    /**
+     * 指定日（epoch 毫秒，取当天 0 点比较）命中的事件：含重复事件按规则展开后的发生，
+     * 按发生时刻升序（同一时刻保持事件列表顺序）。非重复事件与旧行为一致。
+     */
+    fun occurrencesOn(dayMillis: Long): List<CalendarOccurrence> =
+        CalendarRecurrenceExpander.occurrencesOn(current, dayMillis)
+
+    /** 指定日命中的事件（含重复事件展开）；需要发生时刻/是否重复实例时用 [occurrencesOn]。 */
+    fun eventsOn(dayMillis: Long): List<LumaCalendarEvent> =
+        occurrencesOn(dayMillis).map { it.event }
+
+    /** 区间内按天的事件计数（含重复事件展开；key = 当天 0 点毫秒），月视图圆点用。 */
+    fun occurrenceCountsByDay(rangeStartMillis: Long, rangeEndMillis: Long): Map<Long, Int> =
+        CalendarRecurrenceExpander.occurrencesByDay(current, rangeStartMillis, rangeEndMillis)
+            .mapValues { (_, occurrences) -> occurrences.size }
 
     fun event(id: UUID): LumaCalendarEvent? = current.firstOrNull { it.id == id }
 
@@ -119,6 +129,7 @@ class CalendarEventStore(
         title: String,
         date: Double,
         reminderLead: CalendarReminderLead?,
+        recurrence: CalendarRecurrence? = null,
     ): LumaCalendarEvent? {
         val value = normalizedTitle(title) ?: return null
         val event = LumaCalendarEvent(
@@ -127,6 +138,7 @@ class CalendarEventStore(
             date = date,
             reminderLead = reminderLead,
             createdAt = now(),
+            recurrence = recurrence,
         )
         current = current + event
         commit(changed = setOf(event.id.toString()), removed = emptySet(), extraCanceled = emptyList())
@@ -139,12 +151,23 @@ class CalendarEventStore(
         title: String,
         date: Double,
         reminderLead: CalendarReminderLead?,
+        recurrence: CalendarRecurrence? = null,
     ): Boolean {
         val index = current.indexOfFirst { it.id == id }
         if (index < 0) return false
         val value = normalizedTitle(title) ?: return false
         current = current.toMutableList().apply {
-            set(index, LumaCalendarEvent(id, value, date, reminderLead, current[index].createdAt))
+            set(
+                index,
+                LumaCalendarEvent(
+                    id = id,
+                    title = value,
+                    date = date,
+                    reminderLead = reminderLead,
+                    createdAt = current[index].createdAt,
+                    recurrence = recurrence,
+                ),
+            )
         }
         commit(changed = setOf(id.toString()), removed = emptySet(), extraCanceled = emptyList())
         return true
@@ -232,7 +255,12 @@ class CalendarEventStore(
             .forEach(scheduler::schedule)
     }
 
-    /** 组装一条待排期提醒；提醒时刻已过的事件不排（文案在此组装，排期实现不关心本地化）。 */
+    /**
+     * 组装一条待排期提醒；提醒时刻已过的事件不排（文案在此组装，排期实现不关心本地化）。
+     *
+     * 重复事件只按首次发生 `date` 排期（每个事件一条闹钟；后续发生不重复提醒，
+     * 与 Android 单事件 PendingIntent 模型一致；重复发生的展示由 [CalendarRecurrenceExpander] 展开）。
+     */
     private fun scheduledReminderFor(event: LumaCalendarEvent): CalendarScheduledReminder? {
         val lead = event.reminderLead ?: return null
         val fireSeconds = event.reminderFireDate ?: return null

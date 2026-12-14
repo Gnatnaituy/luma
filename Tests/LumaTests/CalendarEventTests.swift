@@ -13,6 +13,7 @@ struct CalendarEventTests {
         let store = CalendarEventStore(
             defaults: defaults,
             scheduler: RecordingCalendarReminderScheduler(),
+            storageDirectory: testStorageDirectory(for: defaults),
             now: { now }
         )
 
@@ -41,6 +42,7 @@ struct CalendarEventTests {
         let reloaded = CalendarEventStore(
             defaults: defaults,
             scheduler: RecordingCalendarReminderScheduler(),
+            storageDirectory: testStorageDirectory(for: defaults),
             now: { now }
         )
         #expect(reloaded.events == store.events, "events survive a store reload")
@@ -53,7 +55,12 @@ struct CalendarEventTests {
         let now = makeDate(2026, 6, 1, 12, 0)
         let scheduler = RecordingCalendarReminderScheduler()
         scheduler.status = .authorized
-        let store = CalendarEventStore(defaults: defaults, scheduler: scheduler, now: { now })
+        let store = CalendarEventStore(
+            defaults: defaults,
+            scheduler: scheduler,
+            storageDirectory: testStorageDirectory(for: defaults),
+            now: { now }
+        )
 
         let event = try #require(store.addEvent(
             title: "评审",
@@ -75,7 +82,12 @@ struct CalendarEventTests {
         defer { defaults.removePersistentDomain(forName: name) }
         let now = makeDate(2026, 6, 1, 12, 0)
         let scheduler = RecordingCalendarReminderScheduler()
-        let store = CalendarEventStore(defaults: defaults, scheduler: scheduler, now: { now })
+        let store = CalendarEventStore(
+            defaults: defaults,
+            scheduler: scheduler,
+            storageDirectory: testStorageDirectory(for: defaults),
+            now: { now }
+        )
 
         store.addEvent(
             title: "已经结束",
@@ -106,7 +118,12 @@ struct CalendarEventTests {
         defer { defaults.removePersistentDomain(forName: name) }
         let now = makeDate(2026, 6, 1, 12, 0)
         let scheduler = RecordingCalendarReminderScheduler()
-        let store = CalendarEventStore(defaults: defaults, scheduler: scheduler, now: { now })
+        let store = CalendarEventStore(
+            defaults: defaults,
+            scheduler: scheduler,
+            storageDirectory: testStorageDirectory(for: defaults),
+            now: { now }
+        )
 
         let event = try #require(store.addEvent(
             title: "评审",
@@ -139,7 +156,12 @@ struct CalendarEventTests {
         defer { defaults.removePersistentDomain(forName: name) }
         let now = makeDate(2026, 6, 1, 8, 0)
         let scheduler = RecordingCalendarReminderScheduler()
-        let store = CalendarEventStore(defaults: defaults, scheduler: scheduler, now: { now })
+        let store = CalendarEventStore(
+            defaults: defaults,
+            scheduler: scheduler,
+            storageDirectory: testStorageDirectory(for: defaults),
+            now: { now }
+        )
 
         let morning = try #require(store.addEvent(
             title: "早会",
@@ -175,7 +197,12 @@ struct CalendarEventTests {
         let now = makeDate(2026, 6, 1, 12, 0)
         let scheduler = RecordingCalendarReminderScheduler()
         scheduler.status = .notDetermined
-        let store = CalendarEventStore(defaults: defaults, scheduler: scheduler, now: { now })
+        let store = CalendarEventStore(
+            defaults: defaults,
+            scheduler: scheduler,
+            storageDirectory: testStorageDirectory(for: defaults),
+            now: { now }
+        )
 
         store.addEvent(
             title: "只记录",
@@ -201,7 +228,12 @@ struct CalendarEventTests {
         let scheduler = RecordingCalendarReminderScheduler()
         scheduler.status = .notDetermined
         scheduler.authorizationResult = .authorized
-        let store = CalendarEventStore(defaults: defaults, scheduler: scheduler, now: { now })
+        let store = CalendarEventStore(
+            defaults: defaults,
+            scheduler: scheduler,
+            storageDirectory: testStorageDirectory(for: defaults),
+            now: { now }
+        )
 
         store.addEvent(
             title: "评审",
@@ -225,6 +257,7 @@ struct CalendarEventTests {
         let deniedStore = CalendarEventStore(
             defaults: deniedDefaults,
             scheduler: deniedScheduler,
+            storageDirectory: testStorageDirectory(for: deniedDefaults),
             now: { now }
         )
         deniedStore.addEvent(
@@ -244,6 +277,7 @@ struct CalendarEventTests {
         let rejectedStore = CalendarEventStore(
             defaults: rejectedDefaults,
             scheduler: rejectedScheduler,
+            storageDirectory: testStorageDirectory(for: rejectedDefaults),
             now: { now }
         )
         rejectedStore.addEvent(
@@ -264,6 +298,7 @@ struct CalendarEventTests {
         let store = CalendarEventStore(
             defaults: defaults,
             scheduler: RecordingCalendarReminderScheduler(),
+            storageDirectory: testStorageDirectory(for: defaults),
             now: { now }
         )
         let event = try #require(store.addEvent(
@@ -288,7 +323,12 @@ struct CalendarEventTests {
         defer { defaults.removePersistentDomain(forName: name) }
         let now = makeDate(2026, 6, 1, 12, 0)
         let liveScheduler = RecordingCalendarReminderScheduler()
-        let store = CalendarEventStore(defaults: defaults, scheduler: liveScheduler, now: { now })
+        let store = CalendarEventStore(
+            defaults: defaults,
+            scheduler: liveScheduler,
+            storageDirectory: testStorageDirectory(for: defaults),
+            now: { now }
+        )
         for index in 0..<(CalendarEventStore.maximumScheduledReminders + 5) {
             store.addEvent(
                 title: "事件 \(index)",
@@ -303,7 +343,12 @@ struct CalendarEventTests {
         )
 
         let scheduler = RecordingCalendarReminderScheduler()
-        _ = CalendarEventStore(defaults: defaults, scheduler: scheduler, now: { now })
+        _ = CalendarEventStore(
+            defaults: defaults,
+            scheduler: scheduler,
+            storageDirectory: testStorageDirectory(for: defaults),
+            now: { now }
+        )
         #expect(scheduler.scheduled.count == CalendarEventStore.maximumScheduledReminders)
         #expect(scheduler.scheduled.first?.title == "事件 0", "the nearest reminders are kept")
     }
@@ -320,6 +365,7 @@ struct CalendarEventTests {
         let store = CalendarEventStore(
             defaults: source,
             scheduler: RecordingCalendarReminderScheduler(),
+            storageDirectory: testStorageDirectory(for: source),
             now: { now }
         )
         store.addEvent(
@@ -328,12 +374,20 @@ struct CalendarEventTests {
             reminderLead: .oneHour
         )
 
-        let data = try SettingsBackup.export(defaults: source)
-        try SettingsBackup.restore(data, defaults: target)
+        let data = try SettingsBackup.export(
+            defaults: source,
+            stateDirectory: testStorageDirectory(for: source)
+        )
+        try SettingsBackup.restore(
+            data,
+            defaults: target,
+            stateDirectory: testStorageDirectory(for: target)
+        )
 
         let restored = CalendarEventStore(
             defaults: target,
             scheduler: RecordingCalendarReminderScheduler(),
+            storageDirectory: testStorageDirectory(for: target),
             now: { now }
         )
         #expect(restored.events.map(\.title) == ["评审"])
@@ -399,6 +453,7 @@ struct CalendarEventTests {
         let store = CalendarEventStore(
             defaults: defaults,
             scheduler: RecordingCalendarReminderScheduler(),
+            storageDirectory: testStorageDirectory(for: defaults),
             now: { now }
         )
         #expect(store.events.count == 1, "an unknown lead must not discard the event")
@@ -424,6 +479,7 @@ struct CalendarEventTests {
         let store = CalendarEventStore(
             defaults: defaults,
             scheduler: RecordingCalendarReminderScheduler(),
+            storageDirectory: testStorageDirectory(for: defaults),
             now: { now }
         )
         #expect(store.events.map(\.title) == ["可读事件"], "one broken row must not wipe the calendar")
@@ -438,7 +494,8 @@ struct CalendarEventTests {
 
         let store = CalendarEventStore(
             defaults: defaults,
-            scheduler: RecordingCalendarReminderScheduler()
+            scheduler: RecordingCalendarReminderScheduler(),
+            storageDirectory: testStorageDirectory(for: defaults)
         )
         #expect(store.events.isEmpty)
         #expect(defaults.data(forKey: CalendarEventStore.storageKey) == original)
@@ -495,4 +552,29 @@ private final class RecordingCalendarReminderScheduler: CalendarReminderScheduli
         cancelAllCount += 1
         scheduled.removeAll()
     }
+}
+
+
+/// Tests keep each calendar store in a unique temp directory keyed by the UserDefaults instance.
+private final class CalendarTestStorageRegistry {
+    static let shared = CalendarTestStorageRegistry()
+    private let lock = NSLock()
+    // Keep a strong reference to each UserDefaults instance so its ObjectIdentifier
+    // cannot be reused by a later test after deallocation.
+    private var entries: [ObjectIdentifier: (defaults: UserDefaults, url: URL)] = [:]
+
+    func directory(for defaults: UserDefaults) -> URL {
+        let key = ObjectIdentifier(defaults)
+        lock.lock()
+        defer { lock.unlock() }
+        if let existing = entries[key]?.url { return existing }
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("LumaCalendarTests-" + UUID().uuidString, isDirectory: true)
+        entries[key] = (defaults, url)
+        return url
+    }
+}
+
+private func testStorageDirectory(for defaults: UserDefaults) -> URL {
+    CalendarTestStorageRegistry.shared.directory(for: defaults)
 }

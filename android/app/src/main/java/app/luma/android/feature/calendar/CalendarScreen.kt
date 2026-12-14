@@ -105,6 +105,13 @@ private data class EventEditorState(
     val initialHour: Int,
     val initialMinute: Int,
     val initialLead: CalendarReminderLead?,
+    val initialRecurrence: CalendarRecurrence? = null,
+)
+
+/** 待确认删除的事件：重复事件记录当前选中的发生日期，删除作用于整个系列。 */
+private data class PendingDeletion(
+    val event: LumaCalendarEvent,
+    val occurrenceMillis: Long,
 )
 
 /**
@@ -127,7 +134,7 @@ fun CalendarScreen(
     var displayedMonth by remember { mutableStateOf(CalendarData.startOfMonth(nowMillis)) }
     var selectedDay by remember { mutableStateOf(CalendarData.startOfDay(nowMillis)) }
     var editorState by remember { mutableStateOf<EventEditorState?>(null) }
-    var pendingDeletion by remember { mutableStateOf<LumaCalendarEvent?>(null) }
+    var pendingDeletion by remember { mutableStateOf<PendingDeletion?>(null) }
 
     // 首次保存带提醒的事件时请求通知权限；已拒绝/已授予则不再弹（无请求循环）。
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
@@ -147,9 +154,15 @@ fun CalendarScreen(
     val days = remember(displayedMonth) {
         CalendarData.monthDays(containing = displayedMonth, today = nowMillis)
     }
-    val dayEvents = remember(events, selectedDay) { store.eventsOn(selectedDay) }
-    val eventCountsByDay = remember(events) {
-        events.groupingBy { CalendarData.startOfDay(it.dateMillis()) }.eachCount()
+    // 选中日的事件列表含重复事件展开（按发生时刻升序）。
+    val dayOccurrences = remember(events, selectedDay) { store.occurrencesOn(selectedDay) }
+    // 月视图圆点计数同样含重复事件展开，只统计当前可见网格覆盖的日期范围。
+    val eventCountsByDay = remember(events, days) {
+        if (days.isEmpty()) {
+            emptyMap()
+        } else {
+            store.occurrenceCountsByDay(days.first().date, days.last().date)
+        }
     }
     val selectedInfo = remember(selectedDay) {
         CalendarData.monthDays(containing = selectedDay, today = nowMillis)
@@ -164,6 +177,7 @@ fun CalendarScreen(
             initialHour = hourOf(defaultTime),
             initialMinute = minuteOf(defaultTime),
             initialLead = CalendarReminderLead.FIVE_MINUTES,
+            initialRecurrence = null,
         )
     }
 
@@ -175,18 +189,24 @@ fun CalendarScreen(
             state = editing,
             selectedDay = selectedDay,
             nowMillis = nowMillis,
-            onSave = { title, hour, minute, lead ->
+            onSave = { title, hour, minute, lead, recurrence ->
                 val dateSeconds = CalendarData.millisToSeconds(
                     CalendarData.date(onDay = selectedDay, hour = hour, minute = minute),
                 )
                 if (editing.editingId == null) {
-                    store.addEvent(title = title, date = dateSeconds, reminderLead = lead)
+                    store.addEvent(
+                        title = title,
+                        date = dateSeconds,
+                        reminderLead = lead,
+                        recurrence = recurrence,
+                    )
                 } else {
                     store.updateEvent(
                         id = editing.editingId,
                         title = title,
                         date = dateSeconds,
                         reminderLead = lead,
+                        recurrence = recurrence,
                     )
                 }
                 if (lead != null) requestPostNotificationsIfNeeded()
@@ -194,7 +214,18 @@ fun CalendarScreen(
             },
             onDelete = {
                 val eventId = editing.editingId
-                if (eventId != null) store.event(eventId)?.let { pendingDeletion = it }
+                if (eventId != null) {
+                    store.event(eventId)?.let { event ->
+                        pendingDeletion = PendingDeletion(
+                            event = event,
+                            occurrenceMillis = CalendarData.date(
+                                onDay = selectedDay,
+                                hour = hourOf(event.dateMillis()),
+                                minute = minuteOf(event.dateMillis()),
+                            ),
+                        )
+                    }
+                }
             },
             onCancel = { editorState = null },
         )
@@ -238,8 +269,8 @@ fun CalendarScreen(
         item {
             LumaSectionHeader(
                 title = stringResource(R.string.calendar_events_header),
-                count = if (dayEvents.isNotEmpty()) {
-                    L10n.t(zh = "${dayEvents.size} 个", en = "${dayEvents.size}")
+                count = if (dayOccurrences.isNotEmpty()) {
+                    L10n.t(zh = "${dayOccurrences.size} 个", en = "${dayOccurrences.size}")
                 } else {
                     null
                 },
@@ -252,7 +283,7 @@ fun CalendarScreen(
             )
         }
 
-        if (dayEvents.isEmpty()) {
+        if (dayOccurrences.isEmpty()) {
             item { EmptyEventsCard(onAdd = { openEditorForSelectedDay() }) }
         } else {
             item {
@@ -262,20 +293,28 @@ fun CalendarScreen(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column {
-                        dayEvents.forEachIndexed { index, event ->
+                        dayOccurrences.forEachIndexed { index, occurrence ->
+                            val event = occurrence.event
                             EventRow(
                                 event = event,
-                                showDivider = index != dayEvents.lastIndex,
+                                occurrenceMillis = occurrence.dateMillis,
+                                showDivider = index != dayOccurrences.lastIndex,
                                 onEdit = {
                                     editorState = EventEditorState(
                                         editingId = event.id,
                                         initialTitle = event.title,
-                                        initialHour = hourOf(event.dateMillis()),
-                                        initialMinute = minuteOf(event.dateMillis()),
+                                        initialHour = hourOf(occurrence.dateMillis),
+                                        initialMinute = minuteOf(occurrence.dateMillis),
                                         initialLead = event.reminderLead,
+                                        initialRecurrence = event.recurrence,
                                     )
                                 },
-                                onDelete = { pendingDeletion = event },
+                                onDelete = {
+                                    pendingDeletion = PendingDeletion(
+                                        event = event,
+                                        occurrenceMillis = occurrence.dateMillis,
+                                    )
+                                },
                             )
                         }
                     }
@@ -289,9 +328,10 @@ fun CalendarScreen(
     val deletion = pendingDeletion
     if (deletion != null) {
         DeleteConfirmDialog(
-            event = deletion,
+            event = deletion.event,
+            occurrenceMillis = deletion.occurrenceMillis,
             onConfirm = {
-                store.removeEvent(deletion.id)
+                store.removeEvent(deletion.event.id)
                 pendingDeletion = null
                 editorState = null
             },
@@ -714,10 +754,12 @@ private fun EmptyEventsCard(onAdd: () -> Unit) {
 @Composable
 private fun EventRow(
     event: LumaCalendarEvent,
+    occurrenceMillis: Long,
     showDivider: Boolean,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
 ) {
+    val reminderText = event.reminderLead?.title ?: stringResource(R.string.calendar_no_reminder)
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
@@ -746,8 +788,11 @@ private fun EventRow(
                 )
                 Spacer(modifier = Modifier.height(1.dp))
                 Text(
-                    text = CalendarData.timeText(event.dateMillis()) + " · " +
-                        (event.reminderLead?.title ?: stringResource(R.string.calendar_no_reminder)),
+                    text = buildList {
+                        add(CalendarData.timeText(occurrenceMillis))
+                        add(reminderText)
+                        event.recurrence?.let { add(it.title) }
+                    }.joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -787,12 +832,19 @@ private fun EventEditorPage(
     state: EventEditorState,
     selectedDay: Long,
     nowMillis: Long,
-    onSave: (title: String, hour: Int, minute: Int, lead: CalendarReminderLead?) -> Unit,
+    onSave: (
+        title: String,
+        hour: Int,
+        minute: Int,
+        lead: CalendarReminderLead?,
+        recurrence: CalendarRecurrence?,
+    ) -> Unit,
     onDelete: () -> Unit,
     onCancel: () -> Unit,
 ) {
     var draftTitle by remember { mutableStateOf(state.initialTitle) }
     var draftLead by remember { mutableStateOf(state.initialLead) }
+    var draftRecurrence by remember { mutableStateOf(state.initialRecurrence) }
     val context = LocalContext.current
     val timeState = rememberTimePickerState(
         initialHour = state.initialHour,
@@ -853,7 +905,13 @@ private fun EventEditorPage(
             }
             Button(
                 onClick = {
-                    onSave(draftTitle.trim(), timeState.hour, timeState.minute, draftLead)
+                    onSave(
+                        draftTitle.trim(),
+                        timeState.hour,
+                        timeState.minute,
+                        draftLead,
+                        draftRecurrence,
+                    )
                 },
                 enabled = draftTitle.isNotBlank(),
             ) {
@@ -899,6 +957,19 @@ private fun EventEditorPage(
                     selected = draftLead,
                     onSelect = { draftLead = it },
                 )
+                Spacer(modifier = Modifier.height(10.dp))
+                RecurrenceDropdown(
+                    selected = draftRecurrence,
+                    onSelect = { draftRecurrence = it },
+                )
+                if (draftRecurrence != null) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = stringResource(R.string.calendar_recurrence_series_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 if (isReminderOverdue) {
                     Spacer(modifier = Modifier.height(10.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -986,8 +1057,73 @@ private fun ReminderLeadDropdown(
 }
 
 @Composable
+private fun RecurrenceDropdown(
+    selected: CalendarRecurrence?,
+    onSelect: (CalendarRecurrence?) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = stringResource(R.string.calendar_recurrence),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(modifier = Modifier.height(5.dp))
+        Box {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { expanded = true },
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant,
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = selected?.title ?: stringResource(R.string.calendar_recurrence_none),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Icon(
+                        imageVector = Icons.Filled.ArrowDropDown,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+            DropdownMenu(
+                expanded = expanded,
+                onDismissRequest = { expanded = false },
+            ) {
+                DropdownMenuItem(
+                    text = { Text(text = stringResource(R.string.calendar_recurrence_none)) },
+                    onClick = {
+                        onSelect(null)
+                        expanded = false
+                    },
+                )
+                CalendarRecurrence.entries.forEach { recurrence ->
+                    DropdownMenuItem(
+                        text = { Text(text = recurrence.title) },
+                        onClick = {
+                            onSelect(recurrence)
+                            expanded = false
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun DeleteConfirmDialog(
     event: LumaCalendarEvent,
+    occurrenceMillis: Long,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -1004,9 +1140,13 @@ private fun DeleteConfirmDialog(
         text = {
             Text(
                 text = stringResource(
-                    R.string.calendar_delete_event_message,
+                    if (event.recurrence != null) {
+                        R.string.calendar_delete_event_recurring_message
+                    } else {
+                        R.string.calendar_delete_event_message
+                    },
                     event.title,
-                    CalendarData.shortDateTimeText(event.dateMillis()),
+                    CalendarData.shortDateTimeText(occurrenceMillis),
                 ),
             )
         },

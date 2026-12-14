@@ -191,7 +191,7 @@ Android 在**配对、同步、传输**发起前都先解析候选端点，顺�
 
 | datasetKey | 记录 id | payload 字段 |
 | --- | --- | --- |
-| `calendar.events` | 事件 UUID | `{title: String, date: Double(epoch秒), reminderLead: Int?（分钟，0=准时）, createdAt: Double}` |
+| `calendar.events` | 事件 UUID | `{title: String, date: Double(epoch秒), reminderLead: Int?（分钟，0=准时）, recurrence: "daily"\|"weekly"\|"monthly"\|"yearly"?（可选，缺省=不重复）, createdAt: Double}` |
 | `weather.locations` | Open-Meteo geocoding id 的十进制字符串 | `{name, admin1, country: String, latitude, longitude: Double, timezone: String}` |
 | `weather.dataSource` | `"default"` | `{value: "automatic"\|"openMeteo"\|"metNorway"\|"chinaMeteorologicalAdministration"\|"nationalMeteorologicalCenter"}` |
 | `stocks.watchlist` | canonical 代码（如 `0700.HK`） | `{providerCode, name, marketName, currency: String}` |
@@ -208,6 +208,7 @@ Android 在**配对、同步、传输**发起前都先解析候选端点，顺�
 - 记录首次进入同步体系（尚无元数据）时：`updatedAt` 取 payload 的 `createdAt`（有此字段者），否则取首次观测时刻，`deviceId` 取当前设备。
 - 数据集按客户端实现能力可选：未实现的 `datasetKey` 不上报；对端按 §4 的缺失数据集规则透传。Android 客户端自 1.2.0 起不包含天气模块，不上报/不应用 `weather.*`。
 - 应用合并结果时，已有记录必须采用 winner 的 payload：`calendar.events`/`twofactor.accounts` 可整体替换；`weather.locations`/`stocks.watchlist` 只替换同步字段，保留本地行情/快照缓存。不要只增删而不更新，否则会用 winner 的新时间戳反复发送旧 payload。
+- `calendar.events.recurrence`（可选，前向兼容）：缺省或未知取值表示**不重复**（按一次性事件处理，不丢弃整条记录）；已知取值为 `daily`（每天）、`weekly`（每 7 天同一星期）、`monthly`（每月同一日；当月没有该日则跳过，如 1/31 → 2 月不补、3/31 再发生）、`yearly`（每年同月同日；2/29 仅在闰年出现）。`date` 是首次发生时刻，重复发生沿用其本地时/分并只向 `date` 当天及之后展开，不设结束日期；不存在单独的 occurrence 记录，标题/提醒/重复规则都属于同一事件（客户端按系列编辑/删除）。未实现该字段的旧端应忽略它并按不重复显示；写入端缺省时不写该字段（`encodeIfPresent` 语义），回传时保留已知取值。
 
 ## 6. 合并算法（规范性）
 

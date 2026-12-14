@@ -87,6 +87,26 @@ final class SyncSettingsModel: ObservableObject {
         refreshDevices()
     }
 
+    /// 复制到剪贴板的诊断信息：服务状态、地址端口、已配对设备（不含密钥/token）。
+    var diagnosticSummary: String {
+        var lines: [String] = []
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
+        lines.append("Luma v\(version)")
+        lines.append("server: \(isServerOn ? "on" : "off"), ready: \(isServerReady)")
+        lines.append("port: \(server.port.map(String.init) ?? "-")")
+        lines.append("localIPv4: \(SyncLocalAddress.ipv4() ?? "-")")
+        lines.append("pairedDevices: \(pairedDevices.count)")
+        for device in pairedDevices {
+            lines.append("  - \(device.deviceName) (\(device.deviceId), \(device.platform))")
+        }
+        return lines.joined(separator: "\n")
+    }
+
+    static func openLocalNetworkSettings() {
+        guard let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_LocalNetwork") else { return }
+        NSWorkspace.shared.open(url)
+    }
+
     var secretsSyncEnabled: Bool {
         get { engine.secretsSyncEnabled }
         set { engine.secretsSyncEnabled = newValue }
@@ -186,6 +206,9 @@ struct SyncSettingsSection: View {
                 Divider()
                 deviceList
             }
+
+            Divider()
+            diagnostics
         }
         .settingsCard()
         .onAppear(perform: model.regeneratePairingIfNeeded)
@@ -287,6 +310,36 @@ struct SyncSettingsSection: View {
                 }
                 .padding(.vertical, 2)
             }
+        }
+    }
+
+    private var diagnostics: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(L10n.text("连接诊断", "Connection Diagnostics")).font(.headline)
+                Spacer()
+                Button(L10n.text("复制诊断信息", "Copy Diagnostics")) {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(model.diagnosticSummary, forType: .string)
+                }
+                .buttonStyle(LumaTextButtonStyle())
+                Button(L10n.text("打开本地网络设置", "Local Network Settings")) {
+                    SyncSettingsModel.openLocalNetworkSettings()
+                }
+                .buttonStyle(LumaTextButtonStyle())
+            }
+            Text(model.diagnosticSummary)
+                .font(.system(.caption, design: .monospaced))
+                .foregroundStyle(.secondary)
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Text(L10n.text(
+                "如果手机发现不到 Mac：确认两端连接同一 Wi-Fi（非访客网络/未开启 AP 隔离）、Mac 已开启同步、关闭 VPN，并在「系统设置 → 隐私与安全性 → 本地网络」允许 Luma；部分 Android 机型还需单独允许 Luma 的 WLAN/本地网络权限。",
+                "If the phone cannot find the Mac: use the same Wi-Fi (not guest/AP-isolated), enable sync on the Mac, turn off VPN, and allow Luma under System Settings → Privacy & Security → Local Network. Some Android OEMs also require enabling WLAN/local network access for Luma."
+            ))
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
         }
     }
 

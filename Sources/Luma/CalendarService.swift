@@ -97,7 +97,7 @@ enum LumaCalendarData {
     // The statutory holiday and make-up workday dates are intentionally local and read-only.
     // They are maintained from the State Council holiday notices; unscheduled years still
     // show weekends and traditional festivals without pretending to know adjustment days.
-    private static let officialSchedule: [String: LumaCalendarHoliday] = {
+    static let fallbackHolidaySchedule: [String: LumaCalendarHoliday] = {
         var schedule: [String: LumaCalendarHoliday] = [:]
 
         func add(_ dates: [String], name: String, kind: LumaCalendarHolidayKind) {
@@ -387,7 +387,7 @@ enum LumaCalendarData {
     }
 
     static func holidayInfo(for date: Date) -> LumaCalendarHoliday? {
-        officialSchedule[dateKey(for: date)]
+        HolidayDataStore.shared.schedule[dateKey(for: date)]
     }
 
     static func localizedName(_ value: String) -> String {

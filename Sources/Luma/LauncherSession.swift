@@ -45,12 +45,6 @@ final class LauncherSession {
         postPasteWhenFrontmost(target, remainingAttempts: 12)
     }
 
-    func arrange(_ layout: WindowLayout, panel: NSPanel?) {
-        guard let target, let screen = presentationScreen ?? NSScreen.main else { return }
-        panel?.orderOut(nil)
-        target.apply(layout: layout, on: screen)
-    }
-
     private func postPasteWhenFrontmost(_ target: FocusedWindowTarget, remainingAttempts: Int) {
         let app = target.application
         guard !app.isTerminated else { return }
