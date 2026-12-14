@@ -67,10 +67,8 @@
     <string name="stocks_unit_share">stocks</string>
     <string name="stocks_rise_label">Up</string>
     <string name="stocks_fall_label">Down</string>
-    <string name="stocks_pulse_title">Today</string>
-    <string name="stocks_local_only">Fetched locally</string>
     <string name="stocks_metrics_title">Market data</string>
-    <string name="stocks_refresh_partial">Refreshed %1$d/%2$d symbols; %3$d failed</string>
+    <string name="stocks_refresh_partial">Quotes: %1$d/%2$d updated, %3$d failed</string>
 
     <!-- Preferences -->
     <string name="stocks_theme_title">Up/Down Colors</string>

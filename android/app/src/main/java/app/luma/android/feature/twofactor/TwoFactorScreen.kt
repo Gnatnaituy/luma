@@ -75,6 +75,7 @@ import app.luma.android.core.ui.LumaIconTile
 import app.luma.android.core.ui.LumaLetterTile
 import app.luma.android.core.ui.LumaPalette
 import app.luma.android.core.ui.LumaPill
+import app.luma.android.core.ui.LumaSectionHeader
 import app.luma.android.core.ui.LumaTextField
 import kotlin.math.absoluteValue
 import kotlinx.coroutines.delay
@@ -150,92 +151,119 @@ fun TwoFactorScreen(
             ) {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 2.dp, bottom = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     item {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            Text(
-                                text = if (missingSecretCount > 0) {
-                                    stringResource(
-                                        R.string.twofactor_missing_secret_count,
-                                        missingSecretCount,
-                                    )
-                                } else {
-                                    stringResource(R.string.twofactor_copy_hint)
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = if (missingSecretCount > 0) {
-                                    MaterialTheme.colorScheme.error
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                },
-                                modifier = Modifier.weight(1f),
-                            )
-                            LumaPill(
-                                text = stringResource(
-                                    if (hidesCodes) {
-                                        R.string.twofactor_show_codes
-                                    } else {
-                                        R.string.twofactor_hide_codes
-                                    },
-                                ),
-                                modifier = Modifier.clickable {
-                                    prefs.hidesCodes = !hidesCodes
-                                    revision++
-                                },
-                            )
-                            Box {
-                                Surface(
-                                    modifier = Modifier.size(44.dp),
-                                    shape = CircleShape,
-                                    color = MaterialTheme.colorScheme.primary,
-                                ) {
-                                    IconButton(
-                                        onClick = { addMenuOpen = true },
-                                        modifier = Modifier.size(44.dp),
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Filled.Add,
-                                            contentDescription = stringResource(R.string.twofactor_add),
-                                            tint = Color.White,
-                                            modifier = Modifier.size(22.dp),
+                        LumaCard(contentPadding = 14.dp) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Row(verticalAlignment = Alignment.Bottom) {
+                                        Text(
+                                            text = accounts.size.toString(),
+                                            style = MaterialTheme.typography.displaySmall,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(
+                                            text = L10n.t(zh = "个账户", en = "accounts"),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.padding(bottom = 6.dp),
                                         )
                                     }
+                                    Spacer(modifier = Modifier.height(1.dp))
+                                    Text(
+                                        text = when {
+                                            missingSecretCount > 0 -> stringResource(
+                                                R.string.twofactor_missing_secret_count,
+                                                missingSecretCount,
+                                            )
+
+                                            accounts.isEmpty() -> L10n.t(
+                                                zh = "扫码或手动添加",
+                                                en = "Scan or add manually",
+                                            )
+
+                                            else -> stringResource(R.string.twofactor_copy_hint)
+                                        },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = if (missingSecretCount > 0) {
+                                            MaterialTheme.colorScheme.error
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
                                 }
-                                DropdownMenu(
-                                    expanded = addMenuOpen,
-                                    onDismissRequest = { addMenuOpen = false },
-                                ) {
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.twofactor_add_scan)) },
-                                        onClick = {
-                                            addMenuOpen = false
-                                            page = TwoFactorPage.Scan
+                                if (accounts.isNotEmpty()) {
+                                    LumaPill(
+                                        text = stringResource(
+                                            if (hidesCodes) {
+                                                R.string.twofactor_show_codes
+                                            } else {
+                                                R.string.twofactor_hide_codes
+                                            },
+                                        ),
+                                        modifier = Modifier.clickable {
+                                            prefs.hidesCodes = !hidesCodes
+                                            revision++
                                         },
                                     )
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.twofactor_manual)) },
-                                        onClick = {
-                                            addMenuOpen = false
-                                            page = TwoFactorPage.Editor(
-                                                TwoFactorEditorSeed(mode = TwoFactorEditorMode.Manual),
+                                }
+                                Box {
+                                    Surface(
+                                        modifier = Modifier.size(40.dp),
+                                        shape = CircleShape,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    ) {
+                                        IconButton(
+                                            onClick = { addMenuOpen = true },
+                                            modifier = Modifier.size(40.dp),
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Filled.Add,
+                                                contentDescription = stringResource(R.string.twofactor_add),
+                                                tint = Color.White,
+                                                modifier = Modifier.size(20.dp),
                                             )
-                                        },
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.twofactor_paste_link)) },
-                                        onClick = {
-                                            addMenuOpen = false
-                                            page = TwoFactorPage.Editor(
-                                                TwoFactorEditorSeed(mode = TwoFactorEditorMode.Link),
-                                            )
-                                        },
-                                    )
+                                        }
+                                    }
+                                    DropdownMenu(
+                                        expanded = addMenuOpen,
+                                        onDismissRequest = { addMenuOpen = false },
+                                    ) {
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.twofactor_add_scan)) },
+                                            onClick = {
+                                                addMenuOpen = false
+                                                page = TwoFactorPage.Scan
+                                            },
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.twofactor_manual)) },
+                                            onClick = {
+                                                addMenuOpen = false
+                                                page = TwoFactorPage.Editor(
+                                                    TwoFactorEditorSeed(mode = TwoFactorEditorMode.Manual),
+                                                )
+                                            },
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.twofactor_paste_link)) },
+                                            onClick = {
+                                                addMenuOpen = false
+                                                page = TwoFactorPage.Editor(
+                                                    TwoFactorEditorSeed(mode = TwoFactorEditorMode.Link),
+                                                )
+                                            },
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -243,7 +271,7 @@ fun TwoFactorScreen(
 
                     if (accounts.isEmpty()) {
                         item {
-                            LumaCard(contentPadding = 4.dp) {
+                            LumaCard(contentPadding = 2.dp) {
                                 EmptyState(
                                     onScan = { page = TwoFactorPage.Scan },
                                     onManual = {
@@ -256,9 +284,8 @@ fun TwoFactorScreen(
                         }
                     } else {
                         item {
-                            AccountsHero(
-                                accountCount = accounts.size,
-                                missingSecretCount = missingSecretCount,
+                            LumaSectionHeader(
+                                title = stringResource(R.string.twofactor_accounts_section),
                             )
                         }
                         item {
@@ -382,61 +409,6 @@ private fun EmptyState(onScan: () -> Unit, onManual: () -> Unit) {
     )
 }
 
-/** 账户总数卡：与文件管理的「全部文件」大数字卡同一结构。 */
-@Composable
-private fun AccountsHero(accountCount: Int, missingSecretCount: Int) {
-    LumaCard(contentPadding = 20.dp) {
-        Row(verticalAlignment = Alignment.Top) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.twofactor_accounts_label),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                Row(verticalAlignment = Alignment.Bottom) {
-                    Text(
-                        text = accountCount.toString(),
-                        style = MaterialTheme.typography.displaySmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    val unit = L10n.t(zh = "个", en = "")
-                    if (unit.isNotEmpty()) {
-                        Spacer(modifier = Modifier.width(5.dp))
-                        Text(
-                            text = unit,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(bottom = 7.dp),
-                        )
-                    }
-                }
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = if (missingSecretCount > 0) {
-                        stringResource(R.string.twofactor_missing_secret_count, missingSecretCount)
-                    } else {
-                        stringResource(R.string.twofactor_refresh_hint)
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (missingSecretCount > 0) {
-                        MaterialTheme.colorScheme.error
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                    maxLines = 2,
-                )
-            }
-            LumaIconTile(
-                icon = Icons.Filled.Lock,
-                container = LumaPalette.Purple,
-                size = 52.dp,
-                iconSize = 25.dp,
-            )
-        }
-    }
-}
-
 // MARK: - 账户行
 
 @Composable
@@ -459,14 +431,14 @@ private fun AccountRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .clickable(enabled = code != null, onClick = onCopy)
-                .padding(start = 18.dp, end = 10.dp, top = 12.dp, bottom = 12.dp),
+                .padding(start = 14.dp, end = 8.dp, top = 9.dp, bottom = 9.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 LumaLetterTile(
                     letter = account.initial,
                     container = issuerTileColor(account.issuer.ifBlank { account.name }),
                 )
-                Spacer(modifier = Modifier.width(14.dp))
+                Spacer(modifier = Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = account.title,
@@ -476,7 +448,7 @@ private fun AccountRow(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    Spacer(modifier = Modifier.height(2.dp))
+                    Spacer(modifier = Modifier.height(1.dp))
                     Text(
                         text = if (account.subtitle.isEmpty()) {
                             account.detailText
@@ -492,13 +464,13 @@ private fun AccountRow(
                 Box {
                     IconButton(
                         onClick = { menuOpen = true },
-                        modifier = Modifier.size(32.dp),
+                        modifier = Modifier.size(28.dp),
                     ) {
                         Icon(
                             imageVector = Icons.Filled.MoreVert,
                             contentDescription = stringResource(R.string.twofactor_edit),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
-                            modifier = Modifier.size(18.dp),
+                            modifier = Modifier.size(16.dp),
                         )
                     }
                     DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
@@ -525,16 +497,16 @@ private fun AccountRow(
                 }
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(5.dp))
             Row(
-                modifier = Modifier.padding(start = 58.dp, end = 6.dp),
+                modifier = Modifier.padding(start = 52.dp, end = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (code != null) {
                     Text(
                         text = TotpGenerator.display(code, hidesCode),
-                        fontSize = if (hidesCode) 19.sp else 24.sp,
-                        lineHeight = 28.sp,
+                        fontSize = if (hidesCode) 17.sp else 21.sp,
+                        lineHeight = 24.sp,
                         fontWeight = FontWeight.Bold,
                         fontFamily = FontFamily.Monospace,
                         letterSpacing = 1.sp,
@@ -556,7 +528,7 @@ private fun AccountRow(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 76.dp, end = 18.dp)
+                    .padding(start = 66.dp, end = 14.dp)
                     .height(1.dp)
                     .background(MaterialTheme.colorScheme.outlineVariant),
             )
@@ -571,12 +543,12 @@ private fun CountdownRing(remaining: Int, period: Int, expiring: Boolean) {
     val trackColor = MaterialTheme.colorScheme.surfaceVariant
     val activeColor = if (expiring) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
 
-    Box(modifier = Modifier.size(28.dp), contentAlignment = Alignment.Center) {
+    Box(modifier = Modifier.size(24.dp), contentAlignment = Alignment.Center) {
         Canvas(modifier = Modifier.fillMaxSize()) {
-            val stroke = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round)
+            val stroke = Stroke(width = 2.2.dp.toPx(), cap = StrokeCap.Round)
             drawCircle(
                 color = trackColor,
-                radius = (size.minDimension / 2f) - (2.5.dp.toPx() / 2f),
+                radius = (size.minDimension / 2f) - (2.2.dp.toPx() / 2f),
                 style = stroke,
             )
             drawArc(
@@ -589,7 +561,7 @@ private fun CountdownRing(remaining: Int, period: Int, expiring: Boolean) {
         }
         Text(
             text = remaining.toString(),
-            fontSize = 9.sp,
+            fontSize = 8.5.sp,
             fontWeight = FontWeight.Medium,
             color = if (expiring) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -715,9 +687,9 @@ private fun TwoFactorEditorScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .statusBarsPadding()
-                    .padding(start = 20.dp, end = 20.dp, top = 2.dp, bottom = 8.dp),
+                    .padding(start = 18.dp, end = 14.dp, top = 6.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 LumaTopAction(
                     icon = Icons.AutoMirrored.Filled.ArrowBack,
@@ -755,9 +727,9 @@ private fun TwoFactorEditorScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp)
-                    .padding(bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 if (!isEditing) {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -782,8 +754,8 @@ private fun TwoFactorEditorScreen(
                     }
                 }
 
-                LumaCard(contentPadding = 16.dp) {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                LumaCard(contentPadding = 14.dp) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 when (mode) {
                     TwoFactorEditorMode.Manual -> {
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -899,10 +871,10 @@ private fun DraftPreview(
 ) {
     val key = Base32.decode(draft.secret)
     if (key == null) return
-    LumaCard(contentPadding = 18.dp) {
+    LumaCard(contentPadding = 14.dp) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
@@ -926,7 +898,7 @@ private fun DraftPreview(
             )
             Text(
                 text = TotpGenerator.display(code, hidesCodes),
-                fontSize = 26.sp,
+                fontSize = 22.sp,
                 fontWeight = FontWeight.Bold,
                 fontFamily = FontFamily.Monospace,
                 color = MaterialTheme.colorScheme.onSurface,
@@ -957,7 +929,7 @@ private fun ModeChip(
             color = if (selected) MaterialTheme.colorScheme.onPrimary
             else MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
-            modifier = Modifier.padding(vertical = 11.dp),
+            modifier = Modifier.padding(vertical = 8.dp),
         )
     }
 }
@@ -988,7 +960,7 @@ private fun <T> MenuPicker(
                 color = MaterialTheme.colorScheme.surfaceVariant,
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(

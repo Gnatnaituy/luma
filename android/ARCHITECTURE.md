@@ -195,7 +195,7 @@ class SyncClient(pairing: SyncSettingsStore.PairedInfo) {
 
 - 数据模型 + FileStore 持久化 + `SyncableStore` 实现（契约 §3.6）。
 - 服务层（网络/算法移植自 Mac 端 `Sources/Luma/*.swift` 对应文件，解析逻辑保持一致）。
-- Compose UI：统一使用 `core/ui` 的 ColorOS 风格 token 与组件（浅/深色两套，禁止模块自建卡片/标题/配色），文案全部走 `L10n.t` 或 strings 资源，禁止硬编码中文/英文双份。
+- Compose UI：统一使用 `core/ui` 的 ColorOS 风格紧凑 token 与组件（浅/深色两套，禁止模块自建卡片/标题/配色）。页面骨架固定为「标题头 → 单张摘要卡 → 分区标题 → 分组列表卡」，摘要卡已展示的数字不在分区标题重复；文案全部走 `L10n.t` 或 strings 资源，禁止硬编码中文/英文双份。
 - 单元测试：可 JVM 化的纯逻辑（解析器、算法、数据变换）必须测；`docs/fixtures/sync` 中与本模块相关的记录构造/应用也要覆盖。
 
 ### 4.1 日历（feature/calendar）

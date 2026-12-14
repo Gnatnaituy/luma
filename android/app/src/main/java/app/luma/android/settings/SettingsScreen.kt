@@ -122,14 +122,14 @@ fun SettingsScreen(
         modifier = modifier
             .fillMaxSize()
             .statusBarsPadding(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 if (onBack != null) {
                     LumaTopAction(
@@ -146,7 +146,7 @@ fun SettingsScreen(
                     )
                     Text(
                         text = L10n.t(zh = "局域网同步与安全", en = "LAN sync and security"),
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -154,17 +154,17 @@ fun SettingsScreen(
         }
 
         item {
-            LumaCard(contentPadding = 20.dp) {
+            LumaCard(contentPadding = 16.dp) {
                 if (!paired) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         LumaIconTile(
                             icon = Icons.Filled.Share,
                             container = LumaPalette.Accent,
-                            size = 48.dp,
-                            iconSize = 23.dp,
+                            size = 40.dp,
+                            iconSize = 19.dp,
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
@@ -183,7 +183,7 @@ fun SettingsScreen(
                             )
                         }
                     }
-                    Spacer(modifier = Modifier.height(14.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
                     Text(
                         text = L10n.t(
                             zh = "在 Mac 端打开「设置 → 局域网同步」，扫描屏幕上的二维码即可完成配对。",
@@ -192,9 +192,9 @@ fun SettingsScreen(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Spacer(modifier = Modifier.height(14.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Button(onClick = onScanPairing, enabled = !isPairing) {
@@ -204,7 +204,7 @@ fun SettingsScreen(
                             CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                         }
                     }
-                    Spacer(modifier = Modifier.height(14.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
                     LumaTextField(
                         value = manualInput,
                         onValueChange = { manualInput = it },
@@ -214,7 +214,7 @@ fun SettingsScreen(
                         ),
                         minLines = 3,
                     )
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
                     OutlinedButton(
                         onClick = {
                             val invite = parseManualPairingText(manualInput)
@@ -249,12 +249,11 @@ fun SettingsScreen(
                 } else {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         LumaLetterTile(
                             letter = "M",
                             container = LumaPalette.Accent,
-                            size = 46.dp,
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
@@ -290,8 +289,8 @@ fun SettingsScreen(
                             contentColor = stateColors.second,
                         )
                     }
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(
                             onClick = { scope.launch { coordinator.syncOnce() } },
                             modifier = Modifier.weight(1f),
@@ -319,7 +318,7 @@ fun SettingsScreen(
                             color = MaterialTheme.colorScheme.error,
                         )
                     }
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -349,14 +348,14 @@ fun SettingsScreen(
                         text = pairMessage,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 12.dp),
+                        modifier = Modifier.padding(top = 8.dp),
                     )
                 }
             }
         }
 
         item {
-            LumaCard(contentPadding = 20.dp) {
+            LumaCard(contentPadding = 16.dp) {
                 Text(
                     text = L10n.t(zh = "同步与安全", en = "Sync and security"),
                     style = MaterialTheme.typography.titleSmall,
@@ -380,7 +379,7 @@ fun SettingsScreen(
         }
 
         item {
-            LumaCard(contentPadding = 20.dp) {
+            LumaCard(contentPadding = 16.dp) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
@@ -401,14 +400,14 @@ fun SettingsScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(10.dp))
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(1.dp)
                         .background(MaterialTheme.colorScheme.outlineVariant),
                 )
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(10.dp))
                 Text(
                     text = L10n.t(
                         zh = "同步内容：日历事件、股票自选与两步验证账户；行情数据两端各自获取。",
@@ -500,9 +499,9 @@ fun PairingScanScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
-                .padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 4.dp),
+                .padding(start = 18.dp, end = 14.dp, top = 6.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             LumaTopAction(
                 icon = Icons.AutoMirrored.Filled.ArrowBack,
@@ -542,8 +541,8 @@ fun PairingScanScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                    .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 androidx.compose.runtime.key(attempt) {
                     QrScanArea(
@@ -584,11 +583,11 @@ fun PairingScanScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp)
-                    .padding(bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                LumaCard(contentPadding = 20.dp) {
+                LumaCard(contentPadding = 14.dp) {
                     if (!hasCameraPermission) {
                         Text(
                             text = L10n.t(
@@ -792,9 +791,9 @@ private fun SettingToggle(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 10.dp),
+            .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(

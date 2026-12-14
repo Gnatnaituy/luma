@@ -193,9 +193,9 @@ private fun CameraScanContent(
             modifier = Modifier
                 .align(Alignment.TopStart)
                 .statusBarsPadding()
-                .padding(start = 20.dp, end = 20.dp, top = 8.dp),
+                .padding(start = 16.dp, end = 16.dp, top = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Surface(
                 shape = CircleShape,
@@ -279,9 +279,9 @@ private fun ManualPasteContent(
             modifier = Modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
-                .padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 4.dp),
+                .padding(start = 18.dp, end = 14.dp, top = 6.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             LumaTopAction(
                 icon = Icons.AutoMirrored.Filled.ArrowBack,
@@ -303,8 +303,8 @@ private fun ManualPasteContent(
         }
 
         LumaCard(
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-            contentPadding = 20.dp,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            contentPadding = 14.dp,
         ) {
             Text(
                 text = stringResource(

@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -41,6 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 /**
  * ColorOS 风格组件集。
@@ -68,7 +70,7 @@ fun LumaPageHeader(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = 24.dp, end = 18.dp, top = 10.dp, bottom = 6.dp),
+            .padding(start = 18.dp, end = 14.dp, top = 6.dp, bottom = 2.dp),
         verticalAlignment = Alignment.Top,
     ) {
         Column(modifier = Modifier.weight(1f)) {
@@ -80,19 +82,18 @@ fun LumaPageHeader(
                 overflow = TextOverflow.Ellipsis,
             )
             if (subtitle != null) {
-                Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = subtitle,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
         }
-        Spacer(modifier = Modifier.width(12.dp))
+        Spacer(modifier = Modifier.width(10.dp))
         Row(
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
             content = actions,
         )
@@ -110,15 +111,15 @@ fun LumaTopAction(
     tint: Color = MaterialTheme.colorScheme.onSurface,
 ) {
     Surface(
-        modifier = modifier.size(44.dp),
+        modifier = modifier.size(40.dp),
         shape = CircleShape,
         color = MaterialTheme.colorScheme.surface,
     ) {
-        IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(44.dp)) {
+        IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(40.dp)) {
             Icon(
                 imageVector = icon,
                 contentDescription = contentDescription,
-                modifier = Modifier.size(21.dp),
+                modifier = Modifier.size(19.dp),
                 tint = if (enabled) {
                     tint
                 } else {
@@ -135,7 +136,7 @@ fun LumaTopAction(
 @Composable
 fun LumaCard(
     modifier: Modifier = Modifier,
-    contentPadding: Dp = 20.dp,
+    contentPadding: Dp = 14.dp,
     color: Color = MaterialTheme.colorScheme.surface,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -176,7 +177,7 @@ fun LumaListRow(
     trailing: (@Composable RowScope.() -> Unit)? = null,
     showDivider: Boolean = true,
     onClick: (() -> Unit)? = null,
-    contentPadding: PaddingValues = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
+    contentPadding: PaddingValues = PaddingValues(horizontal = 14.dp, vertical = 9.dp),
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
         Row(
@@ -184,9 +185,9 @@ fun LumaListRow(
                 .fillMaxWidth()
                 .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
                 .padding(contentPadding)
-                .heightIn(min = 36.dp),
+                .heightIn(min = 30.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (leading != null) {
                 leading()
@@ -201,7 +202,7 @@ fun LumaListRow(
                     overflow = TextOverflow.Ellipsis,
                 )
                 if (subtitle != null) {
-                    Spacer(modifier = Modifier.height(2.dp))
+                    Spacer(modifier = Modifier.height(1.dp))
                     Text(
                         text = subtitle,
                         style = MaterialTheme.typography.bodySmall,
@@ -222,7 +223,7 @@ fun LumaListRow(
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                     contentDescription = null,
-                    modifier = Modifier.size(19.dp),
+                    modifier = Modifier.size(17.dp),
                     tint = MaterialTheme.colorScheme.outline.copy(alpha = 0.75f),
                 )
             }
@@ -231,7 +232,7 @@ fun LumaListRow(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = if (leading != null) 76.dp else 18.dp, end = 18.dp)
+                    .padding(start = if (leading != null) 66.dp else 14.dp, end = 14.dp)
                     .height(1.dp)
                     .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.9f)),
             )
@@ -247,14 +248,14 @@ fun LumaListSpacer() {
 
 // ---------------------------------------------------------------- 图标色块
 
-/** 44dp 高饱和圆角图标块（白描边图标），文件管理分类图标的同款结构。 */
+/** 40dp 高饱和圆角图标块（白色字形），文件管理分类图标的同款结构。 */
 @Composable
 fun LumaIconTile(
     icon: ImageVector,
     container: Color,
     modifier: Modifier = Modifier,
-    size: Dp = 44.dp,
-    iconSize: Dp = 22.dp,
+    size: Dp = 40.dp,
+    iconSize: Dp = 20.dp,
 ) {
     Box(
         modifier = modifier
@@ -278,7 +279,7 @@ fun LumaLetterTile(
     letter: String,
     container: Color,
     modifier: Modifier = Modifier,
-    size: Dp = 44.dp,
+    size: Dp = 40.dp,
 ) {
     Box(
         modifier = modifier
@@ -289,7 +290,7 @@ fun LumaLetterTile(
     ) {
         Text(
             text = letter,
-            style = MaterialTheme.typography.titleMedium,
+            fontSize = if (letter.length > 1) 12.sp else 15.sp,
             fontWeight = FontWeight.Bold,
             color = Color.White,
         )
@@ -298,17 +299,18 @@ fun LumaLetterTile(
 
 // ---------------------------------------------------------------- 文本与标签
 
-/** 区块标题（「来源」那种，不带装饰条）。 */
+/** 区块标题（「来源」那种，不带装饰条）：标题 + 可选计数 + 右侧操作。 */
 @Composable
 fun LumaSectionHeader(
     title: String,
     modifier: Modifier = Modifier,
+    count: String? = null,
     action: (@Composable () -> Unit)? = null,
 ) {
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = 4.dp, end = 4.dp, top = 6.dp, bottom = 2.dp),
+            .padding(start = 2.dp, end = 2.dp, top = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -317,8 +319,39 @@ fun LumaSectionHeader(
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurface,
         )
+        if (count != null) {
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = count,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         Spacer(modifier = Modifier.weight(1f))
         action?.invoke()
+    }
+}
+
+/** 区块右侧的蓝色圆形添加钮（各页统一 32dp）。 */
+@Composable
+fun LumaAddButton(
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier.size(32.dp),
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.primary,
+    ) {
+        IconButton(onClick = onClick, modifier = Modifier.size(32.dp)) {
+            Icon(
+                imageVector = Icons.Filled.Add,
+                contentDescription = contentDescription,
+                tint = Color.White,
+                modifier = Modifier.size(18.dp),
+            )
+        }
     }
 }
 
@@ -361,9 +394,9 @@ fun LumaPill(
         color = container,
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             if (icon != null) {
                 Icon(
@@ -490,26 +523,26 @@ fun LumaSearchField(
         color = MaterialTheme.colorScheme.surface,
     ) {
         Row(
-            modifier = Modifier.padding(start = 18.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
+            modifier = Modifier.padding(start = 14.dp, end = 6.dp, top = 2.dp, bottom = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Icon(
                 imageVector = Icons.Filled.Search,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.size(18.dp),
             )
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .padding(vertical = 10.dp),
+                    .padding(vertical = 8.dp),
                 contentAlignment = Alignment.CenterStart,
             ) {
                 if (value.isEmpty()) {
                     Text(
                         text = placeholder,
-                        style = MaterialTheme.typography.bodyLarge,
+                        style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -518,7 +551,7 @@ fun LumaSearchField(
                     onValueChange = onValueChange,
                     singleLine = true,
                     textStyle = LocalTextStyle.current.merge(
-                        MaterialTheme.typography.bodyLarge.copy(
+                        MaterialTheme.typography.bodyMedium.copy(
                             color = MaterialTheme.colorScheme.onSurface,
                         ),
                     ),
@@ -586,13 +619,13 @@ fun LumaEmptyState(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 32.dp, vertical = 40.dp),
+            .padding(horizontal = 24.dp, vertical = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
             modifier = Modifier
-                .size(72.dp)
-                .clip(RoundedCornerShape(22.dp))
+                .size(56.dp)
+                .clip(RoundedCornerShape(16.dp))
                 .background(iconColor.copy(alpha = 0.12f)),
             contentAlignment = Alignment.Center,
         ) {
@@ -600,24 +633,24 @@ fun LumaEmptyState(
                 imageVector = icon,
                 contentDescription = null,
                 tint = iconColor,
-                modifier = Modifier.size(34.dp),
+                modifier = Modifier.size(26.dp),
             )
         }
-        Spacer(modifier = Modifier.height(18.dp))
+        Spacer(modifier = Modifier.height(12.dp))
         Text(
             text = title,
             style = MaterialTheme.typography.titleLarge,
             color = MaterialTheme.colorScheme.onSurface,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         )
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(3.dp))
         Text(
             text = message,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         )
-        Spacer(modifier = Modifier.height(22.dp))
+        Spacer(modifier = Modifier.height(14.dp))
         Row(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,

@@ -67,6 +67,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.unit.sp
 import app.luma.android.core.ui.LumaGroupCard
 import app.luma.android.core.ui.LumaIconTile
@@ -259,14 +260,14 @@ fun TransferScreen(
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 2.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         if (pairing == null) {
             item { UnpairedCard() }
         } else {
             item {
-                TransferStatusCards(
+                TransferStatusCard(
                     receivingEnabled = receivingEnabled,
                     onReceiveToggle = { enabled ->
                         receivingEnabled = enabled
@@ -276,27 +277,27 @@ fun TransferScreen(
                 )
             }
             item {
-                LumaCard(contentPadding = 18.dp) {
+                LumaCard(contentPadding = 14.dp) {
                     Text(
                         text = stringResource(R.string.transfer_send_title),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Spacer(modifier = Modifier.height(6.dp))
+                    Spacer(modifier = Modifier.height(4.dp))
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
+                            .clip(RoundedCornerShape(12.dp))
                             .clickable { pickFiles.launch(arrayOf("*/*")) }
-                            .padding(vertical = 8.dp),
+                            .padding(vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         LumaIconTile(
                             icon = Icons.Filled.Send,
                             container = LumaPalette.Accent,
-                            size = 44.dp,
+                            size = 40.dp,
+                            iconSize = 20.dp,
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
@@ -317,10 +318,10 @@ fun TransferScreen(
                             imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.outline.copy(alpha = 0.75f),
-                            modifier = Modifier.size(19.dp),
+                            modifier = Modifier.size(17.dp),
                         )
                     }
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
                     LumaTextField(
                         value = textDraft,
                         onValueChange = { textDraft = it },
@@ -328,7 +329,7 @@ fun TransferScreen(
                         minLines = 2,
                         maxLines = 4,
                     )
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
                     Button(
                         onClick = {
                             val text = textDraft.trim()
@@ -361,20 +362,23 @@ fun TransferScreen(
         }
 
         item {
-            LumaSectionHeader(title = stringResource(R.string.transfer_records_title))
+            LumaSectionHeader(
+                title = stringResource(R.string.transfer_records_title),
+                count = if (records.isNotEmpty()) records.size.toString() else null,
+            )
         }
 
         if (records.isEmpty()) {
             item {
-                LumaCard(contentPadding = 18.dp) {
+                LumaCard(contentPadding = 12.dp) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(44.dp)
-                                .clip(RoundedCornerShape(14.dp))
+                                .size(40.dp)
+                                .clip(RoundedCornerShape(13.dp))
                                 .background(MaterialTheme.colorScheme.surfaceVariant),
                             contentAlignment = Alignment.Center,
                         ) {
@@ -382,7 +386,7 @@ fun TransferScreen(
                                 imageVector = Icons.Filled.Share,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(21.dp),
+                                modifier = Modifier.size(20.dp),
                             )
                         }
                         Column(modifier = Modifier.weight(1f)) {
@@ -421,114 +425,114 @@ fun TransferScreen(
 
 // MARK: - 区块
 
-/** 两张并排状态卡：左侧接收开关，右侧已配对设备。 */
+/** 紧凑状态卡：左侧接收开关与状态，右侧已配对设备，中间 1dp 竖线分隔。 */
 @Composable
-private fun TransferStatusCards(
+private fun TransferStatusCard(
     receivingEnabled: Boolean,
     onReceiveToggle: (Boolean) -> Unit,
     host: String,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(152.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        LumaCard(
-            modifier = Modifier
-                .weight(1.45f)
-                .fillMaxHeight(),
-            contentPadding = 16.dp,
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+    LumaCard(contentPadding = 14.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1.1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = stringResource(R.string.transfer_receive_title),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Switch(
+                        checked = receivingEnabled,
+                        onCheckedChange = onReceiveToggle,
+                        modifier = Modifier.scale(0.82f),
+                    )
+                }
                 Text(
-                    text = stringResource(R.string.transfer_receive_title),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f),
-                )
-                Switch(
-                    checked = receivingEnabled,
-                    onCheckedChange = onReceiveToggle,
-                )
-            }
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = stringResource(
-                    if (receivingEnabled) {
-                        R.string.transfer_receive_state_on
+                    text = stringResource(
+                        if (receivingEnabled) {
+                            R.string.transfer_receive_state_on
+                        } else {
+                            R.string.transfer_receive_state_off
+                        },
+                    ),
+                    fontSize = 28.sp,
+                    lineHeight = 32.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = if (receivingEnabled) {
+                        MaterialTheme.colorScheme.primary
                     } else {
-                        R.string.transfer_receive_state_off
+                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
                     },
-                ),
-                fontSize = 30.sp,
-                lineHeight = 38.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = if (receivingEnabled) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
-                },
-                maxLines = 1,
-            )
-            Spacer(modifier = Modifier.weight(1f))
-            Text(
-                text = stringResource(R.string.transfer_receive_caption),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
-            )
-        }
-
-        LumaCard(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxHeight(),
-            contentPadding = 16.dp,
-        ) {
-            Text(
-                text = stringResource(R.string.transfer_pairing_label),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            LumaLetterTile(
-                letter = "M",
-                container = LumaPalette.Accent,
-                size = 38.dp,
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = "Mac",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-            )
-            Text(
-                text = host,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(modifier = Modifier.weight(1f))
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(6.dp)
-                        .clip(CircleShape)
-                        .background(LumaPalette.Green),
+                    maxLines = 1,
                 )
+                Spacer(modifier = Modifier.height(1.dp))
                 Text(
-                    text = stringResource(R.string.transfer_paired_online),
+                    text = stringResource(R.string.transfer_receive_caption),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
+            }
+            Box(
+                modifier = Modifier
+                    .padding(horizontal = 12.dp)
+                    .width(1.dp)
+                    .height(64.dp)
+                    .background(MaterialTheme.colorScheme.outlineVariant),
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.transfer_pairing_label),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    LumaLetterTile(
+                        letter = "M",
+                        container = LumaPalette.Accent,
+                        size = 32.dp,
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Mac",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                        )
+                        Text(
+                            text = host,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(5.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(5.dp)
+                            .clip(CircleShape)
+                            .background(LumaPalette.Green),
+                    )
+                    Text(
+                        text = stringResource(R.string.transfer_paired_online),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                }
             }
         }
     }
@@ -536,16 +540,16 @@ private fun TransferStatusCards(
 
 @Composable
 private fun UnpairedCard() {
-    LumaCard(contentPadding = 20.dp) {
+    LumaCard(contentPadding = 14.dp) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             LumaIconTile(
                 icon = Icons.Filled.Share,
                 container = LumaPalette.Accent,
-                size = 48.dp,
-                iconSize = 23.dp,
+                size = 40.dp,
+                iconSize = 19.dp,
             )
             Column(modifier = Modifier.weight(1f)) {
                 Text(
@@ -567,10 +571,10 @@ private fun UnpairedCard() {
 @Composable
 private fun QueueRow(item: TransferQueueItem) {
     Column(
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 8.dp),
+            .padding(top = 6.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -625,17 +629,17 @@ private fun RecordRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .clickable(onClick = onOpen)
-                .padding(start = 18.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
+                .padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
         ) {
             LumaIconTile(
                 icon = if (received) Icons.Filled.KeyboardArrowDown else Icons.Filled.KeyboardArrowUp,
                 container = if (received) LumaPalette.Green else LumaPalette.Accent,
-                size = 44.dp,
-                iconSize = 23.dp,
+                size = 40.dp,
+                iconSize = 20.dp,
             )
-            Spacer(modifier = Modifier.width(14.dp))
+            Spacer(modifier = Modifier.width(12.dp))
             Column(
-                verticalArrangement = Arrangement.spacedBy(2.dp),
+                verticalArrangement = Arrangement.spacedBy(1.dp),
                 modifier = Modifier.weight(1f),
             ) {
                 Text(
@@ -663,12 +667,12 @@ private fun RecordRow(
                         )
                     }
                 }
-                IconButton(onClick = onShare, modifier = Modifier.size(36.dp)) {
+                IconButton(onClick = onShare, modifier = Modifier.size(32.dp)) {
                     Icon(
                         imageVector = Icons.Filled.Share,
                         contentDescription = stringResource(R.string.transfer_direction_received),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp),
+                        modifier = Modifier.size(16.dp),
                     )
                 }
             }
@@ -677,7 +681,7 @@ private fun RecordRow(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 76.dp, end = 18.dp)
+                    .padding(start = 66.dp, end = 14.dp)
                     .height(1.dp)
                     .background(MaterialTheme.colorScheme.outlineVariant),
             )

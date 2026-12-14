@@ -73,6 +73,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.luma.android.R
 import app.luma.android.core.l10n.L10n
+import app.luma.android.core.ui.LumaAddButton
 import app.luma.android.core.ui.LumaCard
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.rememberScrollState
@@ -83,6 +84,8 @@ import app.luma.android.core.ui.LumaTopAction
 import app.luma.android.core.ui.LumaIconTile
 import app.luma.android.core.ui.LumaListRow
 import app.luma.android.core.ui.LumaPalette
+import app.luma.android.core.ui.LumaPill
+import app.luma.android.core.ui.LumaSectionHeader
 import app.luma.android.core.ui.LumaTextField
 import java.util.UUID
 
@@ -200,8 +203,8 @@ fun CalendarScreen(
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item {
             MonthCard(
@@ -226,18 +229,26 @@ fun CalendarScreen(
         }
 
         item {
-            DaySummaryCards(
+            DaySummaryStrip(
                 day = selectedInfo,
                 monthTitle = CalendarData.monthTitle(selectedDay),
-                eventCount = dayEvents.size,
-                onAdd = { openEditorForSelectedDay() },
             )
         }
 
         item {
-            EventsHeader(
-                eventCount = dayEvents.size,
-                onAdd = { openEditorForSelectedDay() },
+            LumaSectionHeader(
+                title = stringResource(R.string.calendar_events_header),
+                count = if (dayEvents.isNotEmpty()) {
+                    L10n.t(zh = "${dayEvents.size} 个", en = "${dayEvents.size}")
+                } else {
+                    null
+                },
+                action = {
+                    LumaAddButton(
+                        contentDescription = stringResource(R.string.calendar_add_event),
+                        onClick = { openEditorForSelectedDay() },
+                    )
+                },
             )
         }
 
@@ -303,7 +314,7 @@ private fun MonthCard(
     onToday: () -> Unit,
     onSelectDay: (CalendarDay) -> Unit,
 ) {
-    LumaCard(contentPadding = 16.dp) {
+    LumaCard(contentPadding = 12.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = monthTitle,
@@ -322,16 +333,16 @@ private fun MonthCard(
                     text = stringResource(R.string.calendar_today),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                 )
             }
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(6.dp))
             MonthArrowButton(
                 icon = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
                 contentDescription = stringResource(R.string.calendar_previous_month),
                 onClick = onPrevious,
             )
-            Spacer(modifier = Modifier.width(6.dp))
+            Spacer(modifier = Modifier.width(4.dp))
             MonthArrowButton(
                 icon = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                 contentDescription = stringResource(R.string.calendar_next_month),
@@ -339,7 +350,7 @@ private fun MonthCard(
             )
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(10.dp))
         WeekdayHeader()
         Spacer(modifier = Modifier.height(2.dp))
         MonthGrid(
@@ -348,7 +359,7 @@ private fun MonthCard(
             eventCountsByDay = eventCountsByDay,
             onSelectDay = onSelectDay,
         )
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(6.dp))
         LegendRow()
     }
 }
@@ -360,16 +371,16 @@ private fun MonthArrowButton(
     onClick: () -> Unit,
 ) {
     Surface(
-        modifier = Modifier.size(34.dp),
+        modifier = Modifier.size(30.dp),
         shape = CircleShape,
         color = MaterialTheme.colorScheme.surfaceVariant,
     ) {
-        IconButton(onClick = onClick, modifier = Modifier.size(34.dp)) {
+        IconButton(onClick = onClick, modifier = Modifier.size(30.dp)) {
             Icon(
                 imageVector = icon,
                 contentDescription = contentDescription,
                 tint = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.size(19.dp),
+                modifier = Modifier.size(17.dp),
             )
         }
     }
@@ -449,8 +460,8 @@ private fun DayCell(
 
     Box(
         modifier = modifier
-            .height(54.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .height(48.dp)
+            .clip(RoundedCornerShape(10.dp))
             .clickable(onClickLabel = dayAccessibilityLabel(day, eventCount)) { onClick() },
     ) {
         Column(
@@ -460,14 +471,14 @@ private fun DayCell(
         ) {
             Box(
                 modifier = Modifier
-                    .size(30.dp)
+                    .size(26.dp)
                     .clip(CircleShape)
                     .background(
                         if (isSelected) MaterialTheme.colorScheme.onSurface else Color.Transparent,
                     )
                     .then(
                         if (day.isToday && !isSelected) {
-                            Modifier.border(1.5.dp, LumaPalette.Accent, CircleShape)
+                            Modifier.border(1.25.dp, LumaPalette.Accent, CircleShape)
                         } else {
                             Modifier
                         },
@@ -476,8 +487,8 @@ private fun DayCell(
             ) {
                 Text(
                     text = day.dayNumber.toString(),
-                    fontSize = 15.sp,
-                    lineHeight = 18.sp,
+                    fontSize = 14.sp,
+                    lineHeight = 16.sp,
                     fontWeight = if (isSelected || day.isToday) FontWeight.Bold else FontWeight.Medium,
                     color = when {
                         isSelected -> MaterialTheme.colorScheme.surface
@@ -488,8 +499,8 @@ private fun DayCell(
             }
             Text(
                 text = day.lunarText,
-                fontSize = 9.5.sp,
-                lineHeight = 12.sp,
+                fontSize = 9.sp,
+                lineHeight = 11.sp,
                 color = lunarColor,
                 maxLines = 1,
                 overflow = TextOverflow.Clip,
@@ -497,8 +508,8 @@ private fun DayCell(
             if (marker != null) {
                 Text(
                     text = marker,
-                    fontSize = 8.5.sp,
-                    lineHeight = 11.sp,
+                    fontSize = 8.sp,
+                    lineHeight = 10.sp,
                     fontWeight = FontWeight.Medium,
                     color = markerColor,
                     maxLines = 1,
@@ -508,12 +519,12 @@ private fun DayCell(
                 Box(
                     modifier = Modifier
                         .padding(top = 2.dp)
-                        .size(4.dp)
+                        .size(3.5.dp)
                         .clip(CircleShape)
                         .background(LumaPalette.Accent),
                 )
             } else {
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(5.dp))
             }
         }
     }
@@ -535,7 +546,7 @@ private fun dayAccessibilityLabel(day: CalendarDay, eventCount: Int): String {
 @Composable
 private fun LegendRow() {
     Row(
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.fillMaxWidth(),
     ) {
@@ -551,17 +562,18 @@ private fun LegendRow() {
 private fun LegendDot(color: Color, label: String) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
     ) {
         Box(
             modifier = Modifier
-                .size(5.dp)
+                .size(4.dp)
                 .clip(CircleShape)
                 .background(color),
         )
         Text(
             text = label,
-            fontSize = 9.5.sp,
+            fontSize = 9.sp,
+            lineHeight = 12.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
         )
@@ -570,13 +582,11 @@ private fun LegendDot(color: Color, label: String) {
 
 // ---------------------------------------------------------------- 选中日摘要
 
-/** 两张并排的白色统计卡：左「选中日期」、右「事件数」。 */
+/** 紧凑的当日摘要条：大日期 + 星期/月份 + 农历/节日 + 事件数，替代首版两张高卡片。 */
 @Composable
-private fun DaySummaryCards(
+private fun DaySummaryStrip(
     day: CalendarDay?,
     monthTitle: String,
-    eventCount: Int,
-    onAdd: () -> Unit,
 ) {
     if (day == null) return
     val fullDate = CalendarData.fullDateText(day.date)
@@ -592,108 +602,65 @@ private fun DaySummaryCards(
         day.label?.let { add(it) }
     }.joinToString(" · ")
 
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(150.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        LumaCard(
-            modifier = Modifier
-                .weight(1.55f)
-                .fillMaxHeight(),
-            contentPadding = 18.dp,
-        ) {
+    LumaCard(contentPadding = 14.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = stringResource(R.string.calendar_date_details),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                text = day.dayNumber.toString(),
+                style = MaterialTheme.typography.displaySmall,
+                color = MaterialTheme.colorScheme.onSurface,
             )
-            Spacer(modifier = Modifier.height(8.dp))
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Text(
-                    text = day.dayNumber.toString(),
-                    style = MaterialTheme.typography.displaySmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Column {
+            Spacer(modifier = Modifier.width(10.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.Bottom) {
                     Text(
                         text = weekday,
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                     )
+                    Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = monthTitle,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
+                        modifier = Modifier.padding(bottom = 2.dp),
                     )
                 }
-            }
-            Spacer(modifier = Modifier.weight(1f))
-            Text(
-                text = annotations,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-
-        LumaCard(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxHeight()
-                .clickable(onClick = onAdd),
-            contentPadding = 18.dp,
-        ) {
-            Text(
-                text = stringResource(R.string.calendar_events_header),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Row(verticalAlignment = Alignment.Bottom) {
+                Spacer(modifier = Modifier.height(1.dp))
                 Text(
-                    text = eventCount.toString(),
-                    style = MaterialTheme.typography.displaySmall,
-                    color = if (eventCount > 0) {
-                        LumaPalette.Accent
-                    } else {
-                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
-                    },
-                )
-                Spacer(modifier = Modifier.width(4.dp))
-                Text(
-                    text = stringResource(R.string.calendar_events_unit),
+                    text = annotations,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 7.dp),
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
-            Spacer(modifier = Modifier.weight(1f))
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.Add,
-                    contentDescription = null,
-                    tint = LumaPalette.Accent,
-                    modifier = Modifier.size(15.dp),
-                )
-                Text(
-                    text = stringResource(R.string.calendar_add_event),
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = LumaPalette.Accent,
-                    maxLines = 1,
-                )
+            val tag = if (day.isToday) {
+                stringResource(R.string.calendar_legend_today)
+            } else {
+                day.label
+            }
+            if (tag != null) {
+                Spacer(modifier = Modifier.width(8.dp))
+                if (day.isToday) {
+                    LumaPill(
+                        text = tag,
+                        container = LumaPalette.Accent.copy(alpha = 0.12f),
+                        contentColor = LumaPalette.Accent,
+                    )
+                } else {
+                    val tagColor = if (day.holiday?.kind == CalendarHolidayKind.WORKDAY) {
+                        WeekendColor
+                    } else {
+                        HolidayColor
+                    }
+                    LumaPill(
+                        text = tag,
+                        container = tagColor.copy(alpha = 0.12f),
+                        contentColor = tagColor,
+                    )
+                }
             }
         }
     }
@@ -702,62 +669,19 @@ private fun DaySummaryCards(
 // ---------------------------------------------------------------- 事件列表
 
 @Composable
-private fun EventsHeader(eventCount: Int, onAdd: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 4.dp, end = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = stringResource(R.string.calendar_events_header),
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-        if (eventCount > 0) {
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = L10n.t(
-                    zh = "$eventCount 个",
-                    en = "$eventCount",
-                ),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Spacer(modifier = Modifier.weight(1f))
-        Surface(
-            modifier = Modifier.size(34.dp),
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.primary,
-        ) {
-            IconButton(onClick = onAdd, modifier = Modifier.size(34.dp)) {
-                Icon(
-                    imageVector = Icons.Filled.Add,
-                    contentDescription = stringResource(R.string.calendar_add_event),
-                    tint = Color.White,
-                    modifier = Modifier.size(19.dp),
-                )
-            }
-        }
-    }
-}
-
-@Composable
 private fun EmptyEventsCard(onAdd: () -> Unit) {
     LumaCard(
         modifier = Modifier.clickable(onClick = onAdd),
-        contentPadding = 18.dp,
+        contentPadding = 12.dp,
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Box(
                 modifier = Modifier
-                    .size(44.dp)
-                    .clip(RoundedCornerShape(14.dp))
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(13.dp))
                     .background(MaterialTheme.colorScheme.surfaceVariant),
                 contentAlignment = Alignment.Center,
             ) {
@@ -765,7 +689,7 @@ private fun EmptyEventsCard(onAdd: () -> Unit) {
                     imageVector = Icons.Filled.Notifications,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(22.dp),
+                    modifier = Modifier.size(20.dp),
                 )
             }
             Column(modifier = Modifier.weight(1f)) {
@@ -797,16 +721,16 @@ private fun EventRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .clickable(onClick = onEdit)
-                .padding(start = 18.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
+                .padding(start = 14.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             LumaIconTile(
                 icon = Icons.Filled.Notifications,
                 container = LumaPalette.Accent,
-                size = 44.dp,
-                iconSize = 21.dp,
+                size = 40.dp,
+                iconSize = 20.dp,
             )
-            Spacer(modifier = Modifier.width(14.dp))
+            Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = event.title,
@@ -816,7 +740,7 @@ private fun EventRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(modifier = Modifier.height(2.dp))
+                Spacer(modifier = Modifier.height(1.dp))
                 Text(
                     text = CalendarData.timeText(event.dateMillis()) + " · " +
                         (event.reminderLead?.title ?: stringResource(R.string.calendar_no_reminder)),
@@ -826,12 +750,12 @@ private fun EventRow(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            IconButton(onClick = onDelete, modifier = Modifier.size(36.dp)) {
+            IconButton(onClick = onDelete, modifier = Modifier.size(32.dp)) {
                 Icon(
                     imageVector = Icons.Filled.Delete,
                     contentDescription = stringResource(R.string.calendar_delete),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                    modifier = Modifier.size(18.dp),
+                    modifier = Modifier.size(16.dp),
                 )
             }
         }
@@ -839,7 +763,7 @@ private fun EventRow(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 76.dp, end = 18.dp)
+                    .padding(start = 66.dp, end = 14.dp)
                     .height(1.dp)
                     .background(MaterialTheme.colorScheme.outlineVariant),
             )
@@ -884,9 +808,9 @@ private fun EventEditorPage(
             modifier = Modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
-                .padding(start = 20.dp, end = 20.dp, top = 2.dp, bottom = 8.dp),
+                .padding(start = 18.dp, end = 14.dp, top = 6.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             LumaTopAction(
                 icon = Icons.AutoMirrored.Filled.ArrowBack,
@@ -932,23 +856,23 @@ private fun EventEditorPage(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(start = 20.dp, end = 20.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+                .padding(start = 16.dp, end = 16.dp, bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            LumaCard(contentPadding = 18.dp) {
+            LumaCard(contentPadding = 14.dp) {
                 Text(
                     text = stringResource(R.string.calendar_event_title),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(6.dp))
                 LumaTextField(
                     value = draftTitle,
                     onValueChange = { draftTitle = it },
                     singleLine = true,
                     placeholder = stringResource(R.string.calendar_event_title_hint),
                 )
-                Spacer(modifier = Modifier.height(18.dp))
+                Spacer(modifier = Modifier.height(14.dp))
                 Text(
                     text = stringResource(R.string.calendar_event_time),
                     style = MaterialTheme.typography.labelSmall,
@@ -1010,7 +934,7 @@ private fun ReminderLeadDropdown(
                 color = MaterialTheme.colorScheme.surfaceVariant,
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(

@@ -14,8 +14,7 @@
     <string name="twofactor_missing_secret_count">%1$d 个账户缺少密钥</string>
     <string name="twofactor_account_count">共 %1$d 个账户</string>
     <string name="twofactor_copy_hint">点击验证码即可复制</string>
-    <string name="twofactor_accounts_label">账户</string>
-    <string name="twofactor_refresh_hint">验证码每 30 秒刷新</string>
+    <string name="twofactor_accounts_section">账户列表</string>
     <string name="twofactor_hide_codes">隐藏验证码</string>
     <string name="twofactor_show_codes">显示验证码</string>
     <string name="twofactor_empty_title">还没有两步验证账户</string>

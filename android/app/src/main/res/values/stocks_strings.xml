@@ -67,10 +67,8 @@
     <string name="stocks_unit_share">只</string>
     <string name="stocks_rise_label">涨</string>
     <string name="stocks_fall_label">跌</string>
-    <string name="stocks_pulse_title">今日涨跌</string>
-    <string name="stocks_local_only">仅本机拉取</string>
     <string name="stocks_metrics_title">行情数据</string>
-    <string name="stocks_refresh_partial">已刷新 %1$d/%2$d 个标的，%3$d 个失败</string>
+    <string name="stocks_refresh_partial">行情更新 %1$d/%2$d 成功，%3$d 失败</string>
 
     <!-- 偏好 -->
     <string name="stocks_theme_title">涨跌配色</string>

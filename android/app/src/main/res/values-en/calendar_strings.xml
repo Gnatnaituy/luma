@@ -6,7 +6,6 @@
     <string name="calendar_today">Today</string>
     <string name="calendar_previous_month">Previous Month</string>
     <string name="calendar_next_month">Next Month</string>
-    <string name="calendar_date_details">Date Details</string>
     <string name="calendar_lunar">Lunar</string>
     <string name="calendar_solar_term">Solar Term</string>
     <string name="calendar_festival">Festival</string>
@@ -33,6 +32,5 @@
     <string name="calendar_legend_solar_term">Solar Term</string>
     <string name="calendar_legend_holiday">Holiday</string>
     <string name="calendar_legend_workday">Make-up Workday</string>
-    <string name="calendar_events_unit">events</string>
     <string name="calendar_add_hint">Tap + above to add one</string>
 </resources>

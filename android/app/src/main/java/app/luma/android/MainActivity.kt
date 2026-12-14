@@ -304,19 +304,19 @@ private fun LumaBottomBar(tab: HomeTab, onSelectTab: (HomeTab) -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 22.dp, vertical = 10.dp),
+            .padding(horizontal = 16.dp, vertical = 7.dp),
         contentAlignment = Alignment.Center,
     ) {
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(32.dp),
+            shape = RoundedCornerShape(28.dp),
             color = MaterialTheme.colorScheme.surface,
-            shadowElevation = 14.dp,
+            shadowElevation = 10.dp,
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                    .padding(horizontal = 6.dp, vertical = 5.dp),
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 HomeTab.entries.forEach { item ->
@@ -339,15 +339,15 @@ private fun LumaBottomBar(tab: HomeTab, onSelectTab: (HomeTab) -> Unit) {
                         modifier = Modifier
                             .weight(1f)
                             .clickable { onSelectTab(item) }
-                            .padding(vertical = 6.dp),
+                            .padding(vertical = 5.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                        verticalArrangement = Arrangement.spacedBy(1.dp),
                     ) {
                         Icon(
                             imageVector = item.icon,
                             contentDescription = item.title(),
                             modifier = Modifier
-                                .size(24.dp)
+                                .size(22.dp)
                                 .scale(iconScale),
                             tint = tint,
                         )

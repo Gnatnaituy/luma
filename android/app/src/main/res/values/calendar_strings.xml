@@ -7,7 +7,6 @@
     <string name="calendar_today">今天</string>
     <string name="calendar_previous_month">上个月</string>
     <string name="calendar_next_month">下个月</string>
-    <string name="calendar_date_details">日期详情</string>
     <string name="calendar_lunar">农历</string>
     <string name="calendar_solar_term">节气</string>
     <string name="calendar_festival">节日</string>
@@ -34,6 +33,5 @@
     <string name="calendar_legend_solar_term">节气</string>
     <string name="calendar_legend_holiday">节假日</string>
     <string name="calendar_legend_workday">调休上班</string>
-    <string name="calendar_events_unit">个</string>
     <string name="calendar_add_hint">点右上角 + 添加事件</string>
 </resources>
