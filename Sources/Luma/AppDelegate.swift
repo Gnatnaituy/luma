@@ -71,6 +71,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         installedApps.start()
         // 上次开启过局域网同步就自动恢复监听。
         syncSettings.restoreServerIfEnabled()
+        // Bonjour 发现 Android 传输服务（`_luma._tcp`），让 Mac→Android 文件发送
+        // 不依赖可能已过期的内网地址缓存。
+        transferManager.startDiscovery()
 
         shortcutSettings.applyHandler = { [weak self] shortcut in
             self?.replaceHotKey(with: shortcut) ?? false
@@ -148,6 +151,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         clipboard.stop()
+        transferManager.stopDiscovery()
+        // 取消 listener 以发送 Bonjour 注销并尽快释放固定端口 47821。
+        syncServer.stop()
     }
 
     /// 用 Luma 打开导出文件即可批量导入两步验证账户（`open -a Luma <文件>`）。

@@ -3,6 +3,17 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- 局域网发现（NSD/mDNS）权限说明：
+         - NSD 发现（_luma._tcp）与广告本身不需要额外运行时权限；
+         - CHANGE_WIFI_MULTICAST_STATE：仅 API < 34 的旧 NSD 栈在发现期间短暂持有
+           WifiManager.MulticastLock 以接收 mDNS 组播（setReferenceCounted(false)，finally release）；
+         - ACCESS_NETWORK_STATE / ACCESS_WIFI_STATE：当前代码未直接调用，为网络状态判断与
+           后续监听 Wi-Fi 切换、刷新候选端点预留；
+         - 不申请定位、NEARBY_WIFI_DEVICES 或 ACCESS_LOCAL_NETWORK（targetSdk 36 不需要）。 -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+
     <!-- 日历提醒：开机重排 + 精确闹钟（未授权自动降级）+ 通知 -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />

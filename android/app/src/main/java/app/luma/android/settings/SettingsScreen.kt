@@ -70,12 +70,16 @@ import app.luma.android.core.ui.LumaTopAction
 import app.luma.android.core.ui.LumaCard
 import app.luma.android.core.ui.LumaPill
 import app.luma.android.core.ui.LumaTextField
+import app.luma.android.sync.LanDiscovery
+import app.luma.android.sync.LanEndpointResolver
+import app.luma.android.sync.LanLog
 import app.luma.android.sync.Pairing
 import app.luma.android.sync.PairResult
 import app.luma.android.sync.SyncClient
 import app.luma.android.sync.SyncCoordinator
 import app.luma.android.sync.SyncSettingsStore
 import app.luma.android.sync.SyncState
+import app.luma.android.sync.resolvePairingCandidates
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.BinaryBitmap
 import com.google.zxing.DecodeHintType
@@ -106,6 +110,7 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
     onPaired: () -> Unit = {},
+    endpointResolver: LanEndpointResolver? = null,
 ) {
     val scope = rememberCoroutineScope()
     val syncState by coordinator.state.collectAsState()
@@ -220,14 +225,14 @@ fun SettingsScreen(
                             val invite = parseManualPairingText(manualInput)
                             if (invite == null) {
                                 pairMessage = L10n.t(
-                                    zh = "配对文本无法识别：需要 luma:// 链接，或「地址:端口 + 密钥」两行文本。",
-                                    en = "Unrecognized: expected a luma:// link or two lines of \"address:port\" and key.",
+                                    zh = "配对文本无法识别：需要 luma:// 链接，或「地址:端口」首行 + 密钥第二行 + mac=<设备ID>（或 36 位 UUID）行。",
+                                    en = "Unrecognized: expected a luma:// link, or \"address:port\" + key + a \"mac=<device id>\" (or 36-char UUID) line.",
                                 )
                             } else {
                                 isPairing = true
                                 pairMessage = ""
                                 scope.launch {
-                                    when (val result = pairWithMac(settings, invite)) {
+                                    when (val result = pairWithMac(settings, invite, endpointResolver)) {
                                         is PairResult.Success -> {
                                             pairMessage = L10n.t(
                                                 zh = "配对成功，正在同步…",
@@ -440,6 +445,7 @@ fun PairingScanScreen(
     settings: SyncSettingsStore,
     onPaired: () -> Unit,
     onBack: () -> Unit,
+    endpointResolver: LanEndpointResolver? = null,
 ) {
     val context = LocalContext.current
     var manualMode by remember { mutableStateOf(false) }
@@ -474,7 +480,7 @@ fun PairingScanScreen(
         resultMessage = null
         android.util.Log.i("LumaSync", "pairing attempt → ${invite.host}:${invite.port} (mac=${invite.macDeviceId})")
         scope.launch {
-            when (val result = pairWithMac(settings, invite)) {
+            when (val result = pairWithMac(settings, invite, endpointResolver)) {
                 is PairResult.Success -> {
                     android.util.Log.i("LumaSync", "pairing OK, token acquired")
                     resultIsSuccess = true
@@ -817,27 +823,66 @@ private fun SettingToggle(
 }
 
 /**
- * 发起配对：组装「预配对」信息（token 为空，/v1/pair 不需要 token）调
- * `SyncClient.pair`；成功后保存 host/port/mac/key/token。
+ * 发起配对（QR / 手动文本格式不变）：
+ *
+ * - 候选顺序：按 `invite.macDeviceId` 发现（NSD）→ invite 里的初始地址；
+ * - 仅网络错误（SyncException.Network）换候选；403 / 协议不兼容 / 其它协议错误不重试；
+ * - 成功后 `host/port` = 实际成功的端点（last-known-good），`seed` = invite 原始地址；
+ * - 全部候选网络失败时返回可操作文案（同 Wi-Fi / 关 VPN / OEM 联网权限）。
  */
 internal suspend fun pairWithMac(
     settings: SyncSettingsStore,
     invite: Pairing.Invite,
+    endpointResolver: LanEndpointResolver? = null,
 ): PairResult {
-    val pre = SyncSettingsStore.PairedInfo(
-        host = invite.host,
-        port = invite.port,
-        macDeviceId = invite.macDeviceId,
-        key = invite.key,
-        token = "",
-        myDeviceId = settings.myDeviceId,
-        deviceName = settings.deviceName,
-    )
-    return when (val result = SyncClient(pre).pair(pre.myDeviceId, pre.deviceName, "android")) {
-        is PairResult.Success -> {
-            settings.savePaired(invite.host, invite.port, invite.macDeviceId, invite.key, result.token)
-            PairResult.Success(result.token, result.macDeviceName, result.protocol)
-        }
-        is PairResult.Failure -> result
+    val candidates = resolvePairingCandidates(invite, endpointResolver)
+    if (candidates.isEmpty()) {
+        return PairResult.Failure(LanDiscovery.noCandidateFailure())
     }
+    for ((index, endpoint) in candidates.withIndex()) {
+        // 预配对信息（token 为空，/v1/pair 不需要 token）；host/port 为本次尝试的端点。
+        val pre = SyncSettingsStore.PairedInfo(
+            host = endpoint.host,
+            port = endpoint.port,
+            macDeviceId = invite.macDeviceId,
+            key = invite.key,
+            token = "",
+            myDeviceId = settings.myDeviceId,
+            deviceName = settings.deviceName,
+            seedHost = invite.host,
+            seedPort = invite.port,
+        )
+        when (val result = SyncClient(pre, endpoint).pair(pre.myDeviceId, pre.deviceName, "android")) {
+            is PairResult.Success -> {
+                // last-known-good 用实际成功端点；seed 保留二维码/手动文本里的初始地址。
+                settings.savePaired(
+                    host = endpoint.host,
+                    port = endpoint.port,
+                    macDeviceId = invite.macDeviceId,
+                    key = invite.key,
+                    token = result.token,
+                    seedHost = invite.host,
+                    seedPort = invite.port,
+                )
+                LanLog.i("配对成功：${endpoint.host}:${endpoint.port}（mac=${invite.macDeviceId.take(8)}）")
+                return PairResult.Success(result.token, result.macDeviceName, result.protocol)
+            }
+            is PairResult.Failure -> {
+                val error = result.error
+                if (LanDiscovery.shouldRetryNextCandidate(error)) {
+                    if (index < candidates.lastIndex) {
+                        LanLog.w(
+                            "配对候选 ${endpoint.host}:${endpoint.port} 网络失败（${error.message}），尝试下一个"
+                        )
+                        continue
+                    }
+                    // 全部候选网络失败：给可操作文案（candidate cause 仍保留在异常与 logcat 中）。
+                    return PairResult.Failure(LanDiscovery.allCandidatesFailed(candidates.size, error))
+                }
+                // 403 / 协议不兼容 / 其它协议错误：不换地址重试，直接返回原因。
+                return result
+            }
+        }
+    }
+    return PairResult.Failure(LanDiscovery.allCandidatesFailed(candidates.size, null))
 }

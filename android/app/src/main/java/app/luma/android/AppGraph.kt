@@ -10,6 +10,8 @@ import app.luma.android.feature.transfer.TransferStore
 import app.luma.android.feature.twofactor.TwoFactorSecretStore
 import app.luma.android.feature.twofactor.TwoFactorStore
 import app.luma.android.feature.twofactor.TwoFactorSyncPrefs
+import app.luma.android.sync.LanEndpointResolver
+import app.luma.android.sync.NsdMacEndpointDiscovery
 import app.luma.android.sync.SyncCoordinator
 import app.luma.android.sync.SyncSettingsStore
 import app.luma.android.sync.SyncableStore
@@ -20,10 +22,16 @@ import app.luma.android.sync.SyncableStore
  * 四个功能模块的 6 个 SyncableStore 全部注入 SyncCoordinator：
  * 日历事件、股票自选、涨跌颜色、股票数据源、两步验证账户、
  * 两步验证密钥（受本地开关控制）。传输记录只留在本机，不参与同步。
+ *
+ * 发现式寻址：LanEndpointResolver = NSD 发现 Mac + 候选排序（发现 → 最近成功 → 配对初始地址）；
+ * 解除配对（手动或 401）时经 settings.onPairingCleared 停止 TransferServer 并注销 NSD 广告。
  */
 class AppGraph(context: Context) {
 
     val settings = SyncSettingsStore(context)
+
+    /** 局域网发现式寻址解析器（同步 / 配对 / 文件发送共用）。 */
+    val lanEndpointResolver = LanEndpointResolver(NsdMacEndpointDiscovery(context))
 
     // feature/calendar
     val calendarStore = CalendarEventStore(context)
@@ -61,9 +69,12 @@ class AppGraph(context: Context) {
         ),
         settings = settings,
         transferPortProvider = { if (transferServer.isRunning) transferServer.port else null },
+        endpointResolver = lanEndpointResolver,
     )
 
     init {
+        // 解除配对（手动或 401）后停止接收服务与 NSD 广告，避免向已撤销配对继续暴露端点。
+        settings.onPairingCleared = { transferServer.stop() }
         // 已配对就随进程启动接收服务（幂等；未配对时传输页会在配对后启动）。
         if (settings.paired != null) {
             transferServer.start()

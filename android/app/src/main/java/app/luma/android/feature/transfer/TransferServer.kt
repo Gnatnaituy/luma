@@ -16,6 +16,8 @@ import android.os.StatFs
 import app.luma.android.MainActivity
 import app.luma.android.core.json.JsonCodec
 import app.luma.android.core.l10n.L10n
+import app.luma.android.sync.LanLog
+import app.luma.android.sync.LanServiceAdvertiser
 import app.luma.android.sync.Pairing
 import app.luma.android.sync.SyncSettingsStore
 import java.io.BufferedInputStream
@@ -26,6 +28,7 @@ import java.net.Socket
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 
 /** 接收完成通知渠道（minSdk 26 ≥ O，渠道 API 恒可用）。 */
 object TransferChannels {
@@ -59,7 +62,10 @@ object TransferChannels {
  * - 会话状态机在 [TransferSessionTable]；未配对时不处理任何请求（401）；
  * - finish 通过后：写记录 + StateFlow 刷新 + 系统通知（未授权静默）+
  *   `kind=text` 时读内容入剪贴板（ClipboardManager）；
- * - [port] 为监听端口，供 AppGraph 注入同步信封 `transferPortProvider`。
+ * - [port] 为监听端口，供 AppGraph 注入同步信封 `transferPortProvider`；
+ * - 启动成功且已配对时注册 NSD 广告 `_luma._tcp`（role=android，id=myDeviceId，
+ *   SRV 端口=boundPort），供 Mac 端发现并直连；停止/解除配对时注销。
+ *   广告失败只记日志，不阻断本地接收服务（Mac 仍可经同步信封/缓存端点传输）。
  */
 class TransferServer(
     private val context: Context,
@@ -72,6 +78,7 @@ class TransferServer(
     private var executor: ExecutorService? = null
     private var acceptThread: Thread? = null
     private val openSockets: MutableSet<Socket> = ConcurrentHashMap.newKeySet()
+    private val advertiser = LanServiceAdvertiser(context) { settings.myDeviceId }
 
     @Volatile
     private var boundPort: Int = 0
@@ -96,46 +103,63 @@ class TransferServer(
     val port: Int
         get() = boundPort
 
-    /** 开始监听（幂等）；失败返回 false。 */
+    /** 开始监听（幂等）；失败返回 false。已配对时同时注册 NSD 广告（失败不影响返回 true）。 */
     fun start(): Boolean {
         synchronized(lock) {
-            if (serverSocket != null) return true
-            return try {
-                val socket = ServerSocket(0)
-                val pool = Executors.newCachedThreadPool { runnable ->
-                    Thread(runnable, THREAD_CONNECTION).apply { isDaemon = true }
+            if (serverSocket == null) {
+                try {
+                    val socket = ServerSocket(0)
+                    val pool = Executors.newCachedThreadPool { runnable ->
+                        Thread(runnable, THREAD_CONNECTION).apply { isDaemon = true }
+                    }
+                    serverSocket = socket
+                    executor = pool
+                    boundPort = socket.localPort
+                    acceptThread = Thread({ acceptLoop(socket, pool) }, THREAD_ACCEPT).apply {
+                        isDaemon = true
+                        start()
+                    }
+                } catch (e: IOException) {
+                    serverSocket = null
+                    executor?.shutdownNow()
+                    executor = null
+                    boundPort = 0
+                    return false
                 }
-                serverSocket = socket
-                executor = pool
-                boundPort = socket.localPort
-                acceptThread = Thread({ acceptLoop(socket, pool) }, THREAD_ACCEPT).apply {
-                    isDaemon = true
-                    start()
-                }
-                true
-            } catch (e: IOException) {
-                serverSocket = null
-                executor?.shutdownNow()
-                executor = null
-                boundPort = 0
-                false
+            }
+            // 仅已配对时广播（未配对服务不对外暴露）；在锁内发起，保证与 stop() 的注销顺序一致。
+            // 广告失败只记日志，不影响本地接收服务（Mac 仍可经同步信封/缓存端点传输）。
+            if (settings.paired != null) {
+                runCatching { advertiser.start(boundPort) }
+                    .onFailure { LanLog.w("TransferServer 启动 NSD 广告异常（不影响接收服务）", it) }
             }
         }
+        return true
     }
 
-    /** 停止监听：关闭 ServerSocket、在途连接与线程池，并作废全部会话资源。 */
+    /** 停止监听：注销 NSD 广告、关闭 ServerSocket、在途连接与线程池，并作废全部会话资源。 */
     fun stop() {
+        val wasRunning: Boolean
         synchronized(lock) {
-            val socket = serverSocket ?: return
+            val socket = serverSocket
             serverSocket = null
             acceptThread = null
-            runCatching { socket.close() }
-            executor?.shutdownNow()
-            executor = null
+            boundPort = 0
+            wasRunning = socket != null
+            if (socket != null) {
+                runCatching { socket.close() }
+                executor?.shutdownNow()
+                executor = null
+            }
+            // 与 start() 的广告请求共用同一把锁：先 start 后 stop 不会残留广告，反之亦然。
+            runCatching { advertiser.stop() }
+                .onFailure { LanLog.w("TransferServer 停止 NSD 广告异常", it) }
         }
-        for (client in openSockets) runCatching { client.close() }
-        openSockets.clear()
-        table.abandonAll()
+        if (wasRunning) {
+            for (client in openSockets) runCatching { client.close() }
+            openSockets.clear()
+            table.abandonAll()
+        }
     }
 
     // MARK: - 连接处理
@@ -153,13 +177,20 @@ class TransferServer(
                 continue
             }
             openSockets.add(client)
-            pool.execute {
-                try {
-                    handleConnection(client)
-                } finally {
-                    openSockets.remove(client)
-                    runCatching { client.close() }
+            try {
+                pool.execute {
+                    try {
+                        handleConnection(client)
+                    } finally {
+                        openSockets.remove(client)
+                        runCatching { client.close() }
+                    }
                 }
+            } catch (e: RejectedExecutionException) {
+                // stop() 与 accept() 的竞态：线程池已 shutdownNow，丢弃这个刚接入的连接；
+                // 不能把 RejectedExecutionException 抛到 accept 线程（未捕获异常会崩进程）。
+                openSockets.remove(client)
+                runCatching { client.close() }
             }
         }
     }

@@ -111,7 +111,8 @@ final class SyncSettingsModel: ObservableObject {
         let payload = session.qrPayload(host: address, port: port, macDeviceId: engine.deviceId)
         qrImage = Self.qrImage(for: payload)
         manualEntryText = session.manualEntryText(host: address, port: port, macDeviceId: engine.deviceId)
-        pairingExpiresAt = Date().addingTimeInterval(SyncPairingSession.validityInterval)
+        // 用会话真实的过期时刻：重建展示（切页/刷新）不会把剩余时间重置成 10 分钟。
+        pairingExpiresAt = session.expiresAt
     }
 
     static func qrImage(for payload: String) -> NSImage? {

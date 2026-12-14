@@ -199,6 +199,7 @@ private fun LumaAppContent(graph: AppGraph, openTransferSignal: Int) {
                     modifier = Modifier.fillMaxSize(),
                     onBack = { screen = LumaScreen.Main },
                     onPaired = { handlePaired() },
+                    endpointResolver = graph.lanEndpointResolver,
                 )
 
                 LumaScreen.Scan -> PairingScanScreen(
@@ -208,6 +209,7 @@ private fun LumaAppContent(graph: AppGraph, openTransferSignal: Int) {
                         handlePaired()
                     },
                     onBack = { screen = LumaScreen.Settings },
+                    endpointResolver = graph.lanEndpointResolver,
                 )
             }
         }
@@ -289,6 +291,7 @@ private fun MainTabs(
                     settings = graph.settings,
                     server = graph.transferServer,
                     store = graph.transferStore,
+                    endpointResolver = graph.lanEndpointResolver,
                 )
             }
         }

@@ -29,11 +29,34 @@ struct TransferRecord: Codable, Equatable, Identifiable {
     let status: String
 }
 
-/// Android 端的最近传输端点（同步信封 transferPort + 同步连接对端地址）。
+/// 端点来源标记：同步信封缓存（`"sync"`）或 Bonjour 发现（`"discovery"`）。
+enum TransferEndpointSource {
+    static let sync = "sync"
+    static let discovery = "discovery"
+}
+
+/// 传输层 HTTP 发送闭包：默认走 `URLSession.shared`；单测可注入假实现模拟
+/// 网络错误 / HTTP 错误 / 响应校验失败，不需要真实网络。
+typealias TransferHTTPTransport = (URLRequest) async throws -> (Data, HTTPURLResponse)
+
+/// Android 端的最近传输端点：同步信封 transferPort + 同步连接对端地址（source=sync），
+/// 或 `_luma._tcp` 发现到的 Android 传输服务地址（source=discovery）。
 struct TransferDeviceEndpoint: Codable, Equatable {
     var ip: String
     var port: Int
     var updatedAt: Date
+    /// 端点来源：`"sync"` / `"discovery"`。旧版 `luma.transfer.endpoints.v1` JSON
+    /// 没有该字段，解码为 nil（按同步缓存处理）。
+    var source: String?
+
+    init(ip: String, port: Int, updatedAt: Date, source: String? = nil) {
+        self.ip = ip
+        self.port = port
+        self.updatedAt = updatedAt
+        self.source = source
+    }
+
+    var isDiscovered: Bool { source == TransferEndpointSource.discovery }
 }
 
 // MARK: - 工具
@@ -105,13 +128,20 @@ enum TransferNaming {
 ///
 /// - 接收：`SyncServer` 把 `/v1/transfer/*` 解密后的明文交给这里处理，写入
 ///   `~/Downloads/Luma`，完成后系统通知 + 传输记录；
-/// - 发送：对已配对手机用缓存端点（ip + 信封 transferPort）走同样的
-///   announce → chunk → finish 流程，分块读文件，不整读入内存。
+/// - 发送：对已配对手机用当前端点（ip + 端口）走同样的 announce → chunk → finish
+///   流程，分块读文件，不整读入内存。端点优先来自 `_luma._tcp` 发现（Android 传输服务），
+///   发现不可用时回退到同步信封缓存的最近端点（`transferPort` + 同步对端地址）。
 @MainActor
 final class TransferManager: ObservableObject, SyncTransferHandling {
     static let recordsStorageKey = "luma.transfer.records.v1"
     static let receiveToggleStorageKey = "luma.transfer.receive-enabled.v1"
+    /// 旧版单一端点 key：现在只作为「当前最佳端点」的降级兼容镜像写入，
+    /// 读取时仅在两个新 key 都不存在（首次升级）时用于迁移。
     static let endpointsStorageKey = "luma.transfer.endpoints.v1"
+    /// 同步信封缓存的端点（最近成功同步给的 ip + transferPort），发现失败时的回退。
+    static let syncEndpointsStorageKey = "luma.transfer.sync-endpoints.v1"
+    /// Bonjour 发现的 Android 传输服务端点（`_luma._tcp`，SRV 端口）。
+    static let discoveryEndpointsStorageKey = "luma.transfer.discovery-endpoints.v1"
 
     struct SendTask: Equatable, Identifiable {
         let id: String
@@ -152,8 +182,13 @@ final class TransferManager: ObservableObject, SyncTransferHandling {
     private let destinationProvider: () throws -> URL
     /// 可用磁盘余量（测试可注入；默认读目标卷的 important-usage 容量）。
     private let capacityProvider: (URL) -> Int64?
+    /// HTTP 发送实现（测试可注入；默认 URLSession）。
+    private let transport: TransferHTTPTransport
     private var sessions: [String: ReceiveSession] = [:]
-    private var endpoints: [String: TransferDeviceEndpoint] = [:]
+    /// 两份端点分开保存：发现端点失效后可回退到同步缓存，同步到达时清掉发现条目。
+    private var syncEndpoints: [String: TransferDeviceEndpoint] = [:]
+    private var discoveredEndpoints: [String: TransferDeviceEndpoint] = [:]
+    private var discovery: AndroidEndpointDiscovery?
 
     init(
         defaults: UserDefaults = .standard,
@@ -161,12 +196,20 @@ final class TransferManager: ObservableObject, SyncTransferHandling {
         macDeviceId: String,
         destination: (() throws -> URL)? = nil,
         notifier: ((String, String) -> Void)? = nil,
-        capacity: ((URL) -> Int64?)? = nil
+        capacity: ((URL) -> Int64?)? = nil,
+        transport: TransferHTTPTransport? = nil
     ) {
         self.defaults = defaults
         self.registry = registry
         self.macDeviceId = macDeviceId
         self.notifier = notifier ?? { name, path in Self.postSystemNotification(name: name, path: path) }
+        self.transport = transport ?? { request in
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard let http = response as? HTTPURLResponse else {
+                throw TransferError.rejected("no response")
+            }
+            return (data, http)
+        }
         self.capacityProvider = capacity ?? { directory in
             (try? directory.resourceValues(
                 forKeys: [.volumeAvailableCapacityForImportantUsageKey]
@@ -187,38 +230,188 @@ final class TransferManager: ObservableObject, SyncTransferHandling {
            let stored = try? JSONDecoder().decode([TransferRecord].self, from: data) {
             records = stored
         }
-        if let data = defaults.data(forKey: Self.endpointsStorageKey),
-           let stored = try? JSONDecoder().decode([String: TransferDeviceEndpoint].self, from: data) {
-            endpoints = stored
-        }
+        loadEndpoints()
         cleanStaleTemporaryFiles()
     }
 
     // MARK: - 端点（协议 §1）
 
     /// Android 每次同步都会带 transferPort；这里记录「该手机此刻的 ip:port」。
+    /// 来源标为 `sync`：发现服务消失时不会清掉这份同步缓存。
+    /// 同步是更新鲜的权威地址，因此同时清掉该设备的发现条目（避免旧 mDNS 结果压过新端口）。
     func noteDeviceEndpoint(deviceId: String, ip: String, port: Int) {
         guard !ip.isEmpty, (1...65535).contains(port) else { return }
-        endpoints[deviceId] = TransferDeviceEndpoint(ip: ip, port: port, updatedAt: Date())
+        syncEndpoints[deviceId] = TransferDeviceEndpoint(
+            ip: ip,
+            port: port,
+            updatedAt: Date(),
+            source: TransferEndpointSource.sync
+        )
+        discoveredEndpoints[deviceId] = nil
         persistEndpoints()
+        objectWillChange.send()
     }
 
-    /// 发送目标：已配对手机，附最近端点与「24 小时内见过」的在线状态。
+    /// 记录 Bonjour 发现的 Android 传输服务端点（`_luma._tcp`，端口来自 SRV）。
+    /// 只接受钥匙串已配对设备、私网/链路本地等本地网段地址（非回环/非 scoped IPv6）
+    /// 与合法端口；未知设备、公网地址、非法端口一律忽略并返回 false。
+    /// 发现端点不会清掉同步缓存：发现服务消失后可回退到 sync 端点。
+    @discardableResult
+    func noteDiscoveredEndpoint(deviceId: String, ip: String, port: Int) -> Bool {
+        guard registry.device(matchingDeviceId: deviceId) != nil,
+              SyncLocalAddress.isUsableDiscoveredHost(ip),
+              (1...65535).contains(port) else { return false }
+        discoveredEndpoints[deviceId] = TransferDeviceEndpoint(
+            ip: ip,
+            port: port,
+            updatedAt: Date(),
+            source: TransferEndpointSource.discovery
+        )
+        persistEndpoints()
+        objectWillChange.send()
+        return true
+    }
+
+    /// 发现到的服务消失：只删 discovery 端点；同步缓存原样保留，作为后续发送的回退。
+    /// 若提供 ip/port，只有与当前发现端点一致时才删（避免旧服务移除误删新解析到的端点）。
+    @discardableResult
+    func forgetDiscoveredEndpoint(deviceId: String, ip: String? = nil, port: Int? = nil) -> Bool {
+        guard let current = discoveredEndpoints[deviceId] else { return false }
+        if let ip, current.ip != ip { return false }
+        if let port, current.port != port { return false }
+        discoveredEndpoints[deviceId] = nil
+        persistEndpoints()
+        objectWillChange.send()
+        return true
+    }
+
+    /// 发送成功后刷新实际使用的那份端点的 `updatedAt`（证明它此刻可达），保持其来源不变：
+    /// - 用的是发现端点 → 刷新 discovery 条目；
+    /// - 用的是同步端点（含回退成功）→ 刷新 sync 条目，source 保持 `sync`；
+    /// - 期间若端点已被更新（ip/port 不一致）则不覆盖。
+    private func markEndpointSuccess(deviceId: String, endpoint: TransferDeviceEndpoint) {
+        let now = Date()
+        var changed = false
+        if endpoint.isDiscovered {
+            if var current = discoveredEndpoints[deviceId],
+               current.ip == endpoint.ip, current.port == endpoint.port {
+                current.updatedAt = now
+                current.source = TransferEndpointSource.discovery
+                discoveredEndpoints[deviceId] = current
+                changed = true
+            }
+        } else if var current = syncEndpoints[deviceId],
+                  current.ip == endpoint.ip, current.port == endpoint.port {
+            current.updatedAt = now
+            current.source = TransferEndpointSource.sync
+            syncEndpoints[deviceId] = current
+            changed = true
+        }
+        guard changed else { return }
+        persistEndpoints()
+        objectWillChange.send()
+    }
+
+    // MARK: - 发现生命周期
+
+    /// 启动 `_luma._tcp` 发现：解析已配对 Android 设备的传输服务并刷新端点。
+    /// 由 `AppDelegate` 在应用启动时调用；重复调用无副作用。
+    func startDiscovery() {
+        guard discovery == nil else { return }
+        let discovery = AndroidEndpointDiscovery(
+            pairedDeviceIds: { [weak self] in
+                Set(self?.registry.devices().map(\.deviceId) ?? [])
+            },
+            onEndpoint: { [weak self] endpoint in
+                self?.noteDiscoveredEndpoint(deviceId: endpoint.deviceId, ip: endpoint.ip, port: endpoint.port)
+            },
+            onEndpointRemoved: { [weak self] endpoint in
+                self?.forgetDiscoveredEndpoint(deviceId: endpoint.deviceId, ip: endpoint.ip, port: endpoint.port)
+            }
+        )
+        self.discovery = discovery
+        discovery.start()
+    }
+
+    /// 停止发现（应用退出时调用）。
+    func stopDiscovery() {
+        discovery?.stop()
+        discovery = nil
+    }
+
+    /// 发送目标：已配对手机，附当前主端点、另一来源的回退端点与「24 小时内见过」的在线状态。
+    ///
+    /// 主端点选择：新鲜的 discovery 端点优先；否则同步缓存（同步是权威地址，即使超过 24h
+    /// 仍作为「最近成功端点」保留）；两者都没有时退回发现端点（已过期，在线状态显示离线）。
+    /// `fallbackEndpoint` 是另一份里有效且 ip/port 不同的端点，用于 announce 阶段的网络错误回退。
     struct SendTarget: Identifiable, Equatable {
         let deviceId: String
         let deviceName: String
+        /// 当前主端点（`source` 标明来自 discovery 还是 sync）。
         let endpoint: TransferDeviceEndpoint?
+        /// 另一来源的回退端点（若有效且与 `endpoint` 不同）。
+        let fallbackEndpoint: TransferDeviceEndpoint?
         var id: String { deviceId }
         var isOnline: Bool {
             guard let endpoint else { return false }
             return Date().timeIntervalSince(endpoint.updatedAt) < TransferLimits.endpointFreshnessSeconds
         }
+        /// announce 阶段按顺序尝试的候选端点（主端点在前，去重）。
+        var candidateEndpoints: [TransferDeviceEndpoint] {
+            var candidates: [TransferDeviceEndpoint] = []
+            if let endpoint { candidates.append(endpoint) }
+            if let fallbackEndpoint,
+               candidates.allSatisfy({ $0.ip != fallbackEndpoint.ip || $0.port != fallbackEndpoint.port }) {
+                candidates.append(fallbackEndpoint)
+            }
+            return candidates
+        }
     }
 
     var sendTargets: [SendTarget] {
-        registry.devices().map { device in
-            SendTarget(deviceId: device.deviceId, deviceName: device.deviceName, endpoint: endpoints[device.deviceId])
+        let now = Date()
+        return registry.devices().map { device in
+            let resolved = resolvedEndpoints(for: device.deviceId, now: now)
+            return SendTarget(
+                deviceId: device.deviceId,
+                deviceName: device.deviceName,
+                endpoint: resolved.primary,
+                fallbackEndpoint: resolved.fallback
+            )
         }
+    }
+
+    /// 选择主端点与回退端点（纯逻辑，便于测试）：
+    /// 新鲜 discovery 优先 → sync → 仅有过期 discovery 时退回 discovery。
+    private func resolvedEndpoints(
+        for deviceId: String,
+        now: Date
+    ) -> (primary: TransferDeviceEndpoint?, fallback: TransferDeviceEndpoint?) {
+        let sync = syncEndpoints[deviceId].flatMap(Self.validEndpoint)
+        let discovered = discoveredEndpoints[deviceId].flatMap(Self.validEndpoint)
+        let primary: TransferDeviceEndpoint?
+        if let discovered, Self.isFresh(discovered, now: now) {
+            primary = discovered
+        } else if let sync {
+            primary = sync
+        } else {
+            primary = discovered
+        }
+        guard let primary else { return (nil, nil) }
+        let other = primary.isDiscovered ? sync : discovered
+        guard let other, other.ip != primary.ip || other.port != primary.port else {
+            return (primary, nil)
+        }
+        return (primary, other)
+    }
+
+    private static func validEndpoint(_ endpoint: TransferDeviceEndpoint) -> TransferDeviceEndpoint? {
+        guard !endpoint.ip.isEmpty, (1...65535).contains(endpoint.port) else { return nil }
+        return endpoint
+    }
+
+    private static func isFresh(_ endpoint: TransferDeviceEndpoint, now: Date) -> Bool {
+        now.timeIntervalSince(endpoint.updatedAt) < TransferLimits.endpointFreshnessSeconds
     }
 
     // MARK: - 接收（协议 §3，由 SyncServer 调用）
@@ -412,12 +605,16 @@ final class TransferManager: ObservableObject, SyncTransferHandling {
         )
     }
 
+    /// 发送流程：announce → chunk* → finish。
+    /// 只有 announce 阶段会对网络层错误按 `[endpoint, fallbackEndpoint]` 依次回退；
+    /// HTTP 非 2xx/401、响应校验失败与协议拒绝都不换端点；announce 接受后 chunk/finish 固定端点。
     private func run(
         target: SendTarget,
         metadata: TransferMetadata,
         chunkReader: (_ offset: Int, _ length: Int) throws -> Data?
     ) async -> Bool {
-        guard let endpoint = target.endpoint else {
+        let candidates = target.candidateEndpoints
+        guard !candidates.isEmpty else {
             markSendFailed(id: metadata.id, name: metadata.name, size: metadata.size, error: L10n.text("设备端点未知，先在手机上打开一次 Luma", "Unknown device endpoint; open Luma on the phone first"))
             return false
         }
@@ -437,23 +634,37 @@ final class TransferManager: ObservableObject, SyncTransferHandling {
             }
         }
 
-        let host = endpoint.ip.contains(":") && !endpoint.ip.hasPrefix("[")
-            ? "[\(endpoint.ip)]"
-            : endpoint.ip
-        let base = "http://\(host):\(endpoint.port)"
         do {
-            // announce
-            let announce: TransferAnnounceResponse = try await request(
-                base: base,
-                deviceId: target.deviceId,
-                path: "/v1/transfer/announce",
-                payload: JSONEncoder().encode(metadata)
-            )
-            guard announce.accepted else {
-                throw TransferError.rejected(announce.reason ?? "")
+            // 1) announce：仅网络层错误才换候选端点（[主端点, 回退端点]）。
+            var chosenEndpoint: TransferDeviceEndpoint?
+            var chosenBase: String?
+            var announceError: Error?
+            for endpoint in candidates {
+                let base = Self.baseURL(for: endpoint)
+                do {
+                    let announce: TransferAnnounceResponse = try await request(
+                        base: base,
+                        deviceId: target.deviceId,
+                        path: "/v1/transfer/announce",
+                        payload: JSONEncoder().encode(metadata)
+                    )
+                    guard announce.accepted else {
+                        throw TransferError.rejected(announce.reason ?? "")
+                    }
+                    chosenEndpoint = endpoint
+                    chosenBase = base
+                    break
+                } catch {
+                    announceError = error
+                    guard Self.isRetryableNetworkError(error) else { throw error }
+                    // 网络错误：换下一个候选；全部失败时由循环后的 guard 抛最后一个错误。
+                }
+            }
+            guard let chosenEndpoint, let base = chosenBase else {
+                throw announceError ?? TransferError.rejected("no endpoint")
             }
 
-            // chunks
+            // 2) chunks：announce 接受后固定使用选中的端点，中途不再换地址。
             var offset = 0
             var seq = 0
             while offset < Int(metadata.size) {
@@ -473,7 +684,7 @@ final class TransferManager: ObservableObject, SyncTransferHandling {
                 refresh()
             }
 
-            // finish
+            // 3) finish
             let finish: TransferFinishResponse = try await request(
                 base: base,
                 deviceId: target.deviceId,
@@ -485,6 +696,8 @@ final class TransferManager: ObservableObject, SyncTransferHandling {
             }
             task.isFinished = true
             refresh()
+            // 成功后刷新实际使用端点的 updatedAt：sync 端点保持 source=sync，discovery 保持 discovery。
+            markEndpointSuccess(deviceId: target.deviceId, endpoint: chosenEndpoint)
             appendRecord(TransferRecord(
                 id: metadata.id,
                 direction: "sent",
@@ -513,6 +726,33 @@ final class TransferManager: ObservableObject, SyncTransferHandling {
                 status: "failed"
             ))
             return false
+        }
+    }
+
+    /// 拼 Android 端传输服务的 base URL（IPv6 字面量需要方括号）。
+    private static func baseURL(for endpoint: TransferDeviceEndpoint) -> String {
+        let host = endpoint.ip.contains(":") && !endpoint.ip.hasPrefix("[")
+            ? "[\(endpoint.ip)]"
+            : endpoint.ip
+        return "http://\(host):\(endpoint.port)"
+    }
+
+    /// 仅网络层错误（连不上/超时/连接中断/DNS 失败等）才值得在 announce 阶段换候选端点；
+    /// HTTP 非 2xx/401、响应校验失败、协议拒绝都不换端点。
+    static func isRetryableNetworkError(_ error: Error) -> Bool {
+        let code: URLError.Code
+        if let urlError = error as? URLError {
+            code = urlError.code
+        } else {
+            let nsError = error as NSError
+            guard nsError.domain == NSURLErrorDomain else { return false }
+            code = URLError.Code(rawValue: nsError.code)
+        }
+        switch code {
+        case .cancelled, .userCancelledAuthentication, .userAuthenticationRequired:
+            return false
+        default:
+            return true
         }
     }
 
@@ -559,10 +799,7 @@ final class TransferManager: ObservableObject, SyncTransferHandling {
         request.httpBody = body
         request.timeoutInterval = 30
 
-        let (data, response) = try await URLSession.shared.data(for: request)
-        guard let http = response as? HTTPURLResponse else {
-            throw TransferError.rejected("no response")
-        }
+        let (data, http) = try await transport(request)
         guard (200..<300).contains(http.statusCode) else {
             throw TransferError.rejected("HTTP \(http.statusCode)")
         }
@@ -586,9 +823,62 @@ final class TransferManager: ObservableObject, SyncTransferHandling {
     }
 
     private func persistEndpoints() {
-        if let data = try? JSONEncoder().encode(endpoints) {
+        if let data = try? JSONEncoder().encode(syncEndpoints) {
+            defaults.set(data, forKey: Self.syncEndpointsStorageKey)
+        }
+        if let data = try? JSONEncoder().encode(discoveredEndpoints) {
+            defaults.set(data, forKey: Self.discoveryEndpointsStorageKey)
+        }
+        // 降级兼容：旧 key 始终写「当前最佳端点」（发现端点优先于同步缓存），旧版本仍能读到最近地址。
+        var best = syncEndpoints
+        for (deviceId, endpoint) in discoveredEndpoints {
+            best[deviceId] = endpoint
+        }
+        if let data = try? JSONEncoder().encode(best) {
             defaults.set(data, forKey: Self.endpointsStorageKey)
         }
+    }
+
+    /// 读取端点：优先新的分来源 key；两个新 key 都不存在（首次升级）时迁移旧版单一 key。
+    /// 旧 `luma.transfer.endpoints.v1` 条目没有 source 字段 → 迁入 sync（同步缓存）；
+    /// 若条目显式带 source=discovery（过渡版本写的）→ 迁入 discovery。旧 JSON 解码失败时
+    /// 静默按空处理，不崩溃。
+    private func loadEndpoints() {
+        let syncData = defaults.data(forKey: Self.syncEndpointsStorageKey)
+        let discoveryData = defaults.data(forKey: Self.discoveryEndpointsStorageKey)
+        if syncData != nil || discoveryData != nil {
+            if let syncData,
+               let stored = try? JSONDecoder().decode([String: TransferDeviceEndpoint].self, from: syncData) {
+                for (deviceId, endpoint) in stored {
+                    syncEndpoints[deviceId] = Self.normalized(endpoint, source: TransferEndpointSource.sync)
+                }
+            }
+            if let discoveryData,
+               let stored = try? JSONDecoder().decode([String: TransferDeviceEndpoint].self, from: discoveryData) {
+                for (deviceId, endpoint) in stored {
+                    discoveredEndpoints[deviceId] = Self.normalized(endpoint, source: TransferEndpointSource.discovery)
+                }
+            }
+            return
+        }
+        guard let legacyData = defaults.data(forKey: Self.endpointsStorageKey),
+              let legacy = try? JSONDecoder().decode([String: TransferDeviceEndpoint].self, from: legacyData),
+              !legacy.isEmpty else { return }
+        for (deviceId, endpoint) in legacy {
+            if endpoint.source == TransferEndpointSource.discovery {
+                discoveredEndpoints[deviceId] = Self.normalized(endpoint, source: TransferEndpointSource.discovery)
+            } else {
+                syncEndpoints[deviceId] = Self.normalized(endpoint, source: TransferEndpointSource.sync)
+            }
+        }
+        // 迁移完成后落盘新 key，并把旧 key 重写为「当前最佳端点」。
+        persistEndpoints()
+    }
+
+    private static func normalized(_ endpoint: TransferDeviceEndpoint, source: String) -> TransferDeviceEndpoint {
+        var copy = endpoint
+        copy.source = source
+        return copy
     }
 
     private func markSendFailed(id: String, name: String, size: Double, error: String) {

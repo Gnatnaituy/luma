@@ -20,20 +20,19 @@ import java.util.concurrent.TimeUnit
 
 /** 网络与协议错误映射为密封类型（契约 §3.8）。 */
 sealed class SyncException(message: String, cause: Throwable? = null) : Exception(message, cause) {
-    /** 无法连接/超时/DNS 等 IO 层错误。 */
-    class Network(cause: Throwable) : SyncException(
-        when (cause) {
-            is java.net.SocketTimeoutException ->
-                "网络错误：连接超时（$cause）。请确认手机与 Mac 在同一 Wi-Fi，" +
-                    "并在系统设置里允许 Luma 的无线数据网络（部分 OPPO/一加/vivo 机型默认关闭未知来源应用的联网权限）。"
-            else -> "网络错误：${cause.message ?: cause.javaClass.simpleName}"
-        },
+    /**
+     * 无法连接/超时/DNS 等 IO 层错误。
+     *
+     * [message] 供「全部候选都失败」等场景替换为可操作文案；缺省按 cause 生成。
+     */
+    class Network(cause: Throwable, message: String? = null) : SyncException(
+        message ?: networkFailureMessage(cause),
         cause,
     )
 
     init {
         // 现场排查通道：所有协议错误都落到 logcat（tag: LumaSync）。
-        android.util.Log.w("LumaSync", "${this.javaClass.simpleName}: $message", cause)
+        LanLog.w("${this.javaClass.simpleName}: $message", cause)
     }
 
     /** 401：token 无效或已被 Mac 端撤销，调用方应清空配对信息并提示重新配对（协议 §8）。 */
@@ -50,6 +49,14 @@ sealed class SyncException(message: String, cause: Throwable? = null) : Exceptio
     class Crypto(message: String, cause: Throwable? = null) : SyncException(message, cause)
 }
 
+/** [SyncException.Network] 的默认文案：超时给出同 Wi-Fi / OEM 联网权限提示，其余保留底层原因。 */
+private fun networkFailureMessage(cause: Throwable): String = when (cause) {
+    is java.net.SocketTimeoutException ->
+        "网络错误：连接超时（$cause）。请确认手机与 Mac 在同一 Wi-Fi，" +
+            "并在系统设置里允许 Luma 的无线数据网络（部分 OPPO/一加/vivo 机型默认关闭未知来源应用的联网权限）。"
+    else -> "网络错误：${cause.message ?: cause.javaClass.simpleName}"
+}
+
 /** POST /v1/pair 的结果。 */
 sealed interface PairResult {
     data class Success(val token: String, val macDeviceName: String, val protocol: Int) : PairResult
@@ -62,9 +69,14 @@ sealed interface PairResult {
  * - pair：POST /v1/pair，明文 JSON，proof 证明持有配对 key；
  * - sync：POST /v1/sync，请求/响应体均为 {nonce, ciphertext} base64 信封，
  *   AES-256-GCM，AAD="/v1/sync"，密钥由两端设备 id 独立派生（协议 §3）；
- * - 错误一律映射为 [SyncException] 密封子类。
+ * - 错误一律映射为 [SyncException] 密封子类；
+ * - [endpoint] 默认取 `pairing.host:port`（last-known-good）；候选回退由上层逐端点构造本类发起。
  */
-class SyncClient(private val pairing: SyncSettingsStore.PairedInfo) {
+class SyncClient(
+    private val pairing: SyncSettingsStore.PairedInfo,
+    /** 本次请求使用的端点；null 时取 pairing.host:port（最近成功端点）。 */
+    private val endpoint: LanEndpoint? = null,
+) {
 
     suspend fun pair(deviceId: String, deviceName: String, platform: String): PairResult =
         withContext(Dispatchers.IO) {
@@ -146,13 +158,8 @@ class SyncClient(private val pairing: SyncSettingsStore.PairedInfo) {
     }
 
     private fun baseUrl(): String {
-        // IPv6 字面量需要方括号包裹。
-        val host = if (pairing.host.contains(':') && !pairing.host.startsWith("[")) {
-            "[${pairing.host}]"
-        } else {
-            pairing.host
-        }
-        return "http://$host:${pairing.port}"
+        val target = endpoint ?: LanEndpoint(pairing.host, pairing.port)
+        return LanDiscovery.httpBaseUrl(target.host, target.port)
     }
 
     private fun kotlinx.serialization.json.JsonObject.str(name: String): String? =

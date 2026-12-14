@@ -31,7 +31,7 @@
 	<key>NSSupportsAutomaticGraphicsSwitching</key>
 	<true/>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Luma 使用本地网络与你的 Android 设备同步日历、天气、股票与两步验证数据。</string>
+	<string>Luma 使用本地网络发现并连接你的 Android 设备，同步日历、天气、股票与两步验证数据，以及传输文件。</string>
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_luma._tcp</string>

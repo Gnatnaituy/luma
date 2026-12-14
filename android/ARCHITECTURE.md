@@ -11,6 +11,8 @@
 - 依赖（仅这些，禁止引入其它第三方库）：Compose BOM + Material 3 + activity-compose + navigation-compose + lifecycle-runtime-compose、OkHttp 4.12.x、kotlinx-serialization-json 1.7.x、zxing:core 3.5.x、CameraX（camera-camera2 + camera-lifecycle + camera-view，仅扫码页用）。
 - 不使用：Room、Hilt/Koin、DataStore、WorkManager、ML Kit、Retrofit、Coil。
 - `androidx.compose` 编译器走 Kotlin 2.0 的 compose-compiler Gradle 插件（`org.jetbrains.kotlin.plugin.compose`）。
+- 发现式寻址只用系统 `android.net.nsd.NsdManager`（API 26+）与 `android.net.wifi.WifiManager.MulticastLock`（仅旧系统短暂持有），不引入第三方发现库。
+- Manifest 权限：现有 `INTERNET` 之外新增 `CHANGE_WIFI_MULTICAST_STATE`（仅 API < 34 的 NSD 解析短暂持 `MulticastLock`）、`ACCESS_NETWORK_STATE` 与 `ACCESS_WIFI_STATE`（当前代码未直接调用，为后续监听网络切换/刷新候选端点预留），均属普通权限。**不申请**定位、`NEARBY_WIFI_DEVICES` 或 `ACCESS_LOCAL_NETWORK`：NSD 浏览在 API 26–36 不需要定位权限；targetSdk 36 通过 `INTERNET` 获得本地网络访问（API 37 / Android 17 对 targetSdk 37+ 才强制本地网络权限，届时另行评估）。
 
 ## 2. 包结构与所有权
 
@@ -33,15 +35,19 @@ app/src/main/java/app/luma/android/
 │   ├── SyncMetaStore.kt          # 骨架层：id→元数据 墓碑管理
 │   ├── SyncableStore.kt          # 骨架层：功能店同步契约接口
 │   ├── Pairing.kt                # 骨架层：URI 解析/proof/HKDF（纯函数）
-│   ├── SyncClient.kt             # 骨架层：OkHttp /v1/sync 调用
+│   ├── SyncClient.kt             # 骨架层：OkHttp /v1/sync、/v1/pair 调用（可指定端点）
 │   ├── AeadEnvelope.kt           # 骨架层：同步/传输共用的 AES-GCM 信封
-│   ├── SyncCoordinator.kt        # 骨架层：建信封、应用合并、时机调度
-│   └── SyncSettingsStore.kt      # 骨架层：配对信息（SecretBox 加密存储）
+│   ├── SyncCoordinator.kt        # 骨架层：建信封、应用合并、候选回退、时机调度
+│   ├── SyncSettingsStore.kt      # 骨架层：配对信息（seed/last-known，SecretBox 加密存储）
+│   ├── LanDiscovery.kt           # 骨架层：DNS-SD 常量/TXT/地址/候选排序纯函数、LanEndpoint、
+│   │                             #   LanEndpointDiscovery 接口、LanEndpointResolver（Mutex + 短缓存）
+│   ├── NsdMacEndpointDiscovery.kt # 骨架层：NsdManager 发现 Mac（API 34+ 回调 / 旧系统串行 resolve）
+│   └── LanServiceAdvertiser.kt   # 骨架层：TransferServer 运行期间广播 _luma._tcp（role=android）
 ├── feature/
 │   ├── calendar/                 # 日历功能模块
 │   ├── stocks/                   # 股票功能模块
 │   ├── twofactor/                # 两步验证功能模块
-│   └── transfer/                 # 文件传输功能模块
+│   └── transfer/                 # 文件传输功能模块（TransferServer 运行期间注册 NSD 广告）
 └── settings/SettingsScreen.kt    # 整合层（设置 + 配对扫码）
 ```
 
@@ -156,6 +162,8 @@ class SyncCoordinator(
   settings: SyncSettingsStore,
   /** 传输服务端口；未监听返回 null，写入信封 transferPort。 */
   transferPortProvider: (() -> Int?)? = null,
+  /** 发现式寻址解析器；null 时只用最近成功端点 + 配对初始地址（测试/旧接线兼容）。 */
+  endpointResolver: LanEndpointResolver? = null,
 ) {
   val state: StateFlow<SyncState>          // Idle/Running/Ok(at)/Error(reason)/Unpaired
   fun buildEnvelope(nowSeconds: Double): SyncEnvelope
@@ -168,8 +176,54 @@ class SyncCoordinator(
 - 信封头部：`deviceId` = 安装时生成 UUID（存 settings）；`deviceName` = `Build.MODEL`；`transferPort` 来自注入的 provider。
 - `applyMerged` 只把存活记录传给 `SyncableStore.applyRecords`；是否接收 `twofactor.secrets` 由该店自己按开关决定（协议 §5）。
 - 墓碑清理按协议 §6（30 天）。
+- **候选回退（协议 §1.4）**：`syncOnce()` 每次调用先解析候选端点：`endpointResolver.candidatesFor(pairing)` = 发现端点（≤2，本次 NSD 发现）→ `paired.host/port`（最近成功）→ `paired.seedHost/seedPort`（配对初始地址），去重、私网/端口校验、最多 4 个；`endpointResolver == null` 时只用最近成功端点 + 初始地址（发现为空）。发现由共享 `LanEndpointResolver` 串行化（同一时刻只开一个 NSD 会话，1 秒短缓存合并重复发现），失败/3 秒超时由 resolver 吞掉（返回空列表），不阻断同步。
+- **逐候选请求与错误分类**：按候选顺序构造 `SyncClient(pairing, endpoint)` 逐个执行；**只有 `SyncException.Network`（连接失败/超时/IO）才切换到下一个候选**；`Unauthorized`（401）不换候选，立即 `settings.clearPaired()`（触发 `onPairingCleared`，停 `TransferServer` 与 NSD 广播）、状态 `Unpaired` 并返回 `SyncResult.Unpaired`；`BadResponse`/`Crypto`/`UnsupportedProtocol` 直接失败、不换候选。全部候选网络失败时返回可操作错误文案（`无法连接 Mac（已尝试 N 个地址）`：同一 Wi-Fi（非访客/AP 隔离）、Mac 已开启局域网同步、关闭 VPN、Android 模拟器不支持 mDNS、OEM 联网权限、macOS 本地网络访问），状态 `Error`。
+- **缓存更新**：仅在鉴权成功且响应解密、合并并应用成功后，用本次实际成功的端点调用 `settings.updatePairedEndpoint(host, port)`；失败/401/被拒/解密失败一律不写缓存。
+- **并发**：`syncOnce()` 用 `Mutex` 串行化；前台 `ON_START`、手动按钮与 5 分钟循环重叠触发时，后到者**等待在途同步结束并按最终状态返回结果**，不重复发请求、不交叉写状态；协程被取消时状态回到 `Idle`。`enableAutoForeground` 的循环复用同一 `syncOnce()`。
 
-### 3.8 配对与网络
+### 3.8 配对、端点与发现
+
+发现与寻址的上层规范见 `../docs/sync-protocol.md` §1 与 `../docs/transfer-protocol.md` §1；本节是 Android 端落地契约。
+
+**配对信息（`SyncSettingsStore`）**
+
+```kotlin
+class SyncSettingsStore(context: Context) {
+  data class PairedInfo(
+    val host: String,          // 最近成功端点（last-known-good）
+    val port: Int,
+    val macDeviceId: String,
+    val key: ByteArray,
+    val token: String,
+    val myDeviceId: String,
+    val deviceName: String,
+    val seedHost: String = host,   // 配对初始地址（二维码/手动文本）；缺省 = host
+    val seedPort: Int = port,
+  )
+
+  /** 配对成功保存：seed = 邀请地址，host/port = 本次实际成功端点；旧调用不传 seed 时 seed = host/port。 */
+  fun savePaired(
+    host: String, port: Int, macDeviceId: String, key: ByteArray, token: String,
+    seedHost: String = host, seedPort: Int = port,
+  )
+
+  /** 只更新最近成功端点：校验私网/端口，保留 key/token/seed，加密写回；未配对/非法返回 false。 */
+  fun updatePairedEndpoint(host: String, port: Int): Boolean
+
+  /** 清空配对信息；随后触发 onPairingCleared。 */
+  fun clearPaired()
+
+  /** clearPaired 之后触发，供 AppGraph 停 TransferServer 与 NSD 广播。 */
+  var onPairingCleared: (() -> Unit)?
+}
+```
+
+- 密文 `sync-pairing.bin`（`SecretBox`）保存 `{seedHost, seedPort, host, port, macDeviceId, keyBase64Url, token, myDeviceId, deviceName}`；**旧版密文缺少 `seedHost/seedPort` 或 seed 非法（非私网/端口越界）时加载回退 `seed = host/port`**（`decodePairedPayload` 校验 key 长度为 32 字节）。`seed` 只在配对成功时写入，`host/port` 只在配对成功或鉴权成功后更新（协议 §1.3/§1.4）。
+- `encodePairedPayload` / `decodePairedPayload` 是 `internal` 纯函数（JVM 可测：`PairedPayloadCodecTest`）；写盘经 `SecretBox` 加密，先写密文再更新内存状态。
+- `updatePairedEndpoint` 用 `LanDiscovery.normalizeHost` 归一化并校验私网/端口；同一端点直接返回 true 不重复写盘；保留 key/token/seed；非法/未配对/写盘失败返回 false 且不改缓存；不抛异常。
+- `clearPaired` 后密文覆写为空、`paired=false`，并在锁外回调 `onPairingCleared`；同步 401、传输 401 与用户解除配对走同一条清理路径（`onPairingCleared` 负责停 `TransferServer` 与 NSD 广播）。
+
+**配对纯函数与邀请**
 
 ```kotlin
 object Pairing {
@@ -180,14 +234,82 @@ object Pairing {
   /** 只接受回环/RFC1918/链路本地/CGNAT/IPv6 ULA；公网地址拒绝。 */
   fun isLocalHost(host: String): Boolean
 }
+```
 
-class SyncClient(pairing: SyncSettingsStore.PairedInfo) {
+- 二维码/手动文本 **v1 格式不变**：`luma://pair?v=1&host=&port=&key=&mac=`（`v=1` 是邀请 URI schema 版本，与同步 `protocol`、TXT `txtvers` 无关）；Mac 手动文本实际为三行 `host:port` / `key` / `mac=<macDeviceId>`，Android 同时接受整段 `luma://` 链接与三行文本。`mac=` 行必需（用于 `macDeviceId` 派生 AEAD 密钥），历史两行文本无法配对。`host:port` 只是初始回退地址，不是身份。
+- 手动文本解析 `parseManualPairingText`（`settings/SettingsScreen.kt`，整合层）：接受整段 `luma://` 链接，或「首行 `host:port` + 第二行 base64url key + 第三行 `mac=<deviceId>`（或 36 位 UUID）」；`host:port` 不支持 IPv6 字面量（二维码/手动文本由 Mac 以 IPv4 生成）。
+- `resolvePairingCandidates(invite, endpointResolver)`（`LanDiscovery.kt`）：有 resolver 时按 `invite.macDeviceId` 做 NSD 发现，候选 = 发现端点 → invite 初始地址（去重/校验/≤4）；无 resolver 时只返回 invite 地址（若合法）。
+- `pairWithMac(settings, invite, endpointResolver?)`（整合层 `settings/SettingsScreen.kt`）：
+  1. 取候选（见上）；无候选返回 `LanDiscovery.noCandidateFailure()`；
+  2. 逐候选组装预配对 `PairedInfo`（`token=""`，`host/port = 本次候选`，`seed = invite`），调 `SyncClient(pre, endpoint).pair(...)`；
+  3. **仅 `SyncException.Network` 换候选**；403（key 错/过期/限速）、协议过高与其它错误不重试；全部网络失败返回可操作文案；
+  4. 成功：`savePaired(host/port = 实际成功端点, seedHost/seedPort = invite)`，返回 `PairResult.Success`；失败返回 `PairResult.Failure`（不改动既有配对信息）。
+
+**SyncClient（可指定端点）**
+
+```kotlin
+class SyncClient(
+  private val pairing: SyncSettingsStore.PairedInfo,
+  private val endpoint: LanEndpoint = LanEndpoint(pairing.host, pairing.port),   // 默认最近成功端点
+) {
   suspend fun pair(deviceId: String, deviceName: String, platform: String): PairResult
   suspend fun sync(envelope: SyncEnvelope): SyncEnvelope?   // 加密封包/解包在此层
 }
 ```
 
+- `baseUrl` 由 `LanDiscovery.httpBaseUrl(endpoint.host, endpoint.port)` 拼接（IPv6 字面量加方括号）；`pair`/`sync` 只改变目标 URL，proof、AEAD、AAD 与 401 语义不变。
+- 错误映射：`IOException` → `SyncException.Network`；`sync` 的 `401` → `Unauthorized`（`pair` 的非 2xx 含 403/401 → `BadResponse`）；其它非 2xx → `BadResponse`；解密/信封/响应格式异常 → `Crypto` 或 `BadResponse`；`protocol > 1` → `UnsupportedProtocol`。仅 `Network` 可换候选/重试（协议 §1.4）。`SyncException.Network(cause, message?)` 可携带可操作文案；构造时经 `LanLog` 写 logcat（JVM 单测安全降级）。
+
+**发现与寻址（`sync/LanDiscovery.kt`、`sync/NsdMacEndpointDiscovery.kt`、`sync/LanServiceAdvertiser.kt`）**
+
+```kotlin
+data class LanEndpoint(val host: String, val port: Int)
+
+interface LanEndpointDiscovery {
+  /** 发现 TXT id == macDeviceId 且 role 为 mac/缺省的 Mac 端点；3s 超时/失败返回空表（不抛异常）。 */
+  suspend fun discoverMac(macDeviceId: String): List<LanEndpoint>
+}
+
+class NsdMacEndpointDiscovery(
+  context: Context,
+  timeoutMs: Long = LanDiscovery.DISCOVERY_TIMEOUT_MS,   // 默认 3000
+) : LanEndpointDiscovery
+
+class LanServiceAdvertiser(context: Context, deviceIdProvider: () -> String) {
+  fun start(port: Int): Boolean   // 幂等；非法端口 false；NSD 失败只记日志仍返回 true（不阻断传输）
+  fun stop()                      // 幂等
+  val isAdvertised: Boolean
+}
+
+class LanEndpointResolver(
+  discovery: LanEndpointDiscovery? = null,
+  cacheTtlMs: Long = 1000L,      // 0 = 不缓存（单测）
+) {
+  suspend fun discoverMac(macDeviceId: String): List<LanEndpoint>
+  suspend fun candidates(macDeviceId: String, lastKnown: LanEndpoint?, seed: LanEndpoint?): List<LanEndpoint>
+  suspend fun candidatesFor(paired: SyncSettingsStore.PairedInfo): List<LanEndpoint>
+  suspend fun pairingCandidates(invite: Pairing.Invite): List<LanEndpoint>
+}
+
+/** 配对候选（有 resolver → 发现 → invite；无 resolver → 仅 invite）。 */
+suspend fun resolvePairingCandidates(invite: Pairing.Invite, endpointResolver: LanEndpointResolver?): List<LanEndpoint>
+```
+
+- **`LanDiscovery` 纯规则（JVM 可测）**：服务类型统一 `_luma._tcp`（无尾点；Mac `NetServiceBrowser` 浏览用带尾点的 `_luma._tcp.`、域 `local.`）、实例名 `Luma-<deviceId 前 8 位>`、TXT 构造/编码/解析（`txtvers=1`、`v=1`、`proto=1`、`id`、`role`；容忍尾部 NUL；不含端口/密钥）、`matchesMac`、`normalizeHost`、`selectHostAddresses`、`endpointsForService`、`orderCandidates`、`httpBaseUrl`、可操作错误文案。端口由 SRV 携带。
+  - **匹配规则**：只校验 TXT `id` 与 `role`（不校验 `txtvers`/`v`/`proto`）；`id` 去空白后与 `pairedMacDeviceId` 精确比较（大小写敏感）；`role` 去空白、转小写后为空/缺省或 `mac` 才接受，`android` 与其它值拒绝。地址必须通过 `Pairing.isLocalHost`；跳过带 `%` 的 scoped IPv6 与回环；排序 IPv4 非链路本地 → IPv6 ULA → IPv4 链路本地 → IPv6 链路本地；每服务最多 2 个端点。
+  - **候选校验**：`normalizeHost` 拒绝回环（`127.0.0.0/8`、`::1`）、带 `%` 的 scoped IPv6、公网与非法地址；去首尾空白/方括号、IPv6 小写、`::ffff:a.b.c.d` 归一为 IPv4 后再去重；`orderCandidates` 校验私网/端口（1–65535），发现端点最多 2 个、总数最多 4 个；seed 为回环地址的邀请会被判无候选（`noCandidateFailure`）。
+  - **并发与缓存**：`LanEndpointResolver.discoverMac` 用互斥锁保证同一 resolver 同一时刻只开一个 NSD 会话，并带 1 秒短缓存（含空结果，避免连续等满 3 秒；换 Mac 立即失效）；异常/超时降级为空列表。
+- **`NsdMacEndpointDiscovery` 生命周期**（`sync/NsdMacEndpointDiscovery.kt`；必须严格清理，避免泄漏、重复回调与迟到回调覆盖）：
+  - API 34+（`ServiceInfoCallbackDiscovery`）：`NsdManager.discoverServices("_luma._tcp", PROTOCOL_DNS_SD, listener)`；`onServiceFound` 后对得到的 `NsdServiceInfo` 调 **`registerServiceInfoCallback(NsdServiceInfo, Executor, ServiceInfoCallback)`** 获取解析/更新（compileSdk 36 没有 `DiscoveryRequest` 重载，不要使用）；`onServiceUpdated` 读取 `hostAddresses`（空时回退 `host`）、`port`、`attributes`。**回调 Executor 必须用常驻的 `appContext.mainExecutor`，不能用在 `finally` 里 shutdown 的私有线程池**：NsdManager 在超时/注销后仍可能向该 Executor 投递迟到回调，已终止的 Executor 会在其 ConnectivityThread 上抛 `RejectedExecutionException`（未被捕获会直接崩进程，真机 Android 17 已复现）；回调只做轻量解析/complete，`closed` 标记忽略迟到回调。
+  - API 26–33（`SerialResolveDiscovery`）：`discoverServices` + 串行 `resolveService` 队列（`resolveService` 单槽，禁止并发）；仅旧系统在发现/解析期间短暂持有 `MulticastLock`（`CHANGE_WIFI_MULTICAST_STATE`，`setReferenceCounted(false)`，`finally` 释放），新系统不持。
+  - 单次发现是 3 秒**总预算**：匹配到 Mac 即提前返回（最多 2 个端点），超时返回已发现部分/空；结束时 `stopServiceDiscovery`、反注册全部 `ServiceInfoCallback`（**不关闭回调 Executor**）；用 `closed` 标记 + 锁忽略超时/停止之后到达的迟到回调；所有 `DiscoveryListener`/`ResolveListener`/`ServiceInfoCallback` 回调经 `guardNsdCallback` 兜底异常（只记日志，不改变发现结果语义）；`SecurityException`/异常降级为空列表；日志统一走 `LanLog`（tag `LumaSync`，JVM 单测安全）；**跨调用并发由 `LanEndpointResolver` 的 Mutex 串行化**（`NsdMacEndpointDiscovery` 自身每次调用新建会话）。
+  - 地址：从解析结果取地址列表与 SRV 端口；必须通过 `Pairing.isLocalHost`；优先非链路本地 IPv4；跳过带 `%` 的 scoped IPv6 与回环；`getHostAddresses()` 可能为空或含 scoped IPv6，必须过滤；无可用地址则忽略该服务。
+- **`LanServiceAdvertiser`**（`sync/LanServiceAdvertiser.kt`）：`NsdManager.registerService(...)` 注册 `_luma._tcp`（不带尾点），实例名 `Luma-<myDeviceId 前 8 位>`，TXT 同契约，`role=android`，`port = TransferServer.boundPort`；主线程 Handler 串行化状态机（`desiredPort`/`activeListener`/`registered`/`unregistering`），`start`/`stop` 非主线程调用时整体投递主线程；端口变化先注销再注册；`onServiceRegistered`/`onRegistrationFailed` 仅日志（失败不阻断传输）；状态机与 NSD 回调异常统一兜底只记日志（不崩进程）；停止时 `unregisterService`；未配对时不注册。与 `TransferServer` 生命周期绑定（§4.4、§5）。
+- 发现信息仅作地址提示、未经认证；所有请求仍走 token + AEAD；候选 host 必须私网校验（协议 §1.2、transfer-protocol §1）。
+
 加密细节严格按协议 §3（HKDF-SHA256、AAD="/v1/sync"、随机 nonce、`{nonce, ciphertext}` base64 信封），由 `AeadEnvelope` 统一实现；传输层复用同一对象，只更换 AAD。
+
+**测试覆盖**：`LanDiscoveryTest`（TXT/匹配/地址/候选/错误文案）、`LanEndpointResolverTest`（候选顺序、去重上限、并发串行与短缓存、配对候选）、`PairedPayloadCodecTest`（seed/last-known round-trip、旧密文与损坏 seed 回退）；`TransferClient` 的 401/端点确认与 `SyncCoordinator` 的候选回退尚无 JVM 单测；端点确认与候选回退/超时恢复已由 Android 17 真机 E2E 覆盖，401 清理仅有代码路径复核（未真机触发撤销）。NSD 真实发现/广告与 `MulticastLock` 只能在真机同 Wi-Fi 验证（Android 模拟器不支持 mDNS）；API 26–33 旧路径需旧设备验证。
 
 ## 4. 功能模块边界
 
@@ -212,11 +334,34 @@ class SyncClient(pairing: SyncSettingsStore.PairedInfo) {
 
 ### 4.4 文件传输（feature/transfer）
 
-移植 `TransferService.swift` + `TransferPluginView.swift`：`TransferClient`（发送到 Mac）、`TransferServer`（进程存活期间的接收服务，`ServerSocket(0)` 随机端口）、`TransferSessionTable`（announce/chunk/finish 状态机，JVM 可测）、`TransferStore`（本地记录 + 接收开关）、`TransferNaming`/`TransferDigest` 纯函数。协议见 `docs/transfer-protocol.md`；接收目录为 `filesDir/received`，不申请存储权限。传输监听同样只接受局域网/回环对端。
+移植 `TransferService.swift` + `TransferPluginView.swift`：`TransferClient`（发送到 Mac）、`TransferServer`（进程存活且已配对期间的接收服务，`ServerSocket(0)` 随机端口）、`TransferSessionTable`（announce/chunk/finish 状态机，JVM 可测）、`TransferStore`（本地记录 + 接收开关）、`TransferNaming`/`TransferDigest` 纯函数。协议见 `docs/transfer-protocol.md`；接收目录为 `filesDir/received`，不申请存储权限。传输监听同样只接受局域网/回环对端。
+
+- **`TransferServer` 的 NSD 广告**：`start()` 监听成功后，若已配对，则通过 `LanServiceAdvertiser` 注册 `_luma._tcp`（实例名 `Luma-<myDeviceId 前 8 位>`、TXT `txtvers=1`/`v=1`/`proto=1`/`id=<myDeviceId>`/`role=android`、**SRV 端口 = `boundPort`**）；`stop()` 注销广告并停止监听/作废会话；广告注册失败只记日志，不阻断接收服务。未配对时不注册。配对成功/`AppGraph` 启动时（已配对）启动服务并广告；配对清理（401/解除配对）经 `onPairingCleared` 停止服务并注销广告。同步信封仍上报 `transferPort = boundPort`（兼容旧 Mac 与回退）。`start()`/`stop()` 的广告请求在同一把锁内串行；`acceptLoop` 对 `stop()` 竞态导致的 `RejectedExecutionException` 关闭该连接并继续接受（不让异常终止 accept 线程/崩进程）。
+- **`TransferClient` 的候选回退与 401（Android → Mac）**：
+
+  ```kotlin
+  class TransferClient(
+    paired: SyncSettingsStore.PairedInfo,
+    endpointResolver: LanEndpointResolver? = null,
+    onEndpointConfirmed: ((LanEndpoint) -> Unit)? = null,  // announce 回包 AEAD 验证通过 → 更新 last-known-good
+    onUnauthorized: (() -> Unit)? = null,                  // 任一阶段 401 → 清配对（只回调一次）
+  )
+  ```
+
+  发送前用 `endpointResolver.candidatesFor(paired)`（发现 → 最近成功 → 初始地址；无 resolver 时后两者）；**仅 `announce` 阶段**因网络错误（`IOException`）切换候选；`announce` 回包通过 AEAD 验证后固定端点（无论 `accepted` 与否，均证明对端持有密钥且 token 有效，回调 `onEndpointConfirmed` 更新最近成功端点），`chunk`/`finish` 中途失败不换地址重试；401 在任意阶段不换候选、不重试，回调 `onUnauthorized`（`TransferScreen` 里 `settings.clearPaired()` → `onPairingCleared` 停服务/广告），返回需重新配对的失败；被拒（`accepted=false`）、校验失败、响应异常不换候选。
+- 传输监听/发送均只面向私网/回环地址；候选 host 经 `Pairing.isLocalHost` 校验；TXT 广告不含密钥/token/proof。
 
 ## 5. 整合层
 
-- `MainActivity`：单 Activity + 底部悬浮胶囊导航四页（日历 / 股票 / 两步验证 / 传输）+ 设置整页 + 配对扫码整页；二级页（详情/编辑/扫码）隐藏大标题与底部导航，由页面自带返回钮；不单独设 `HomeScreen`，v1 不做四宫格首页。
-- `SettingsScreen`：局域网同步（配对/状态/手动同步/撤销）、两步验证密钥同步开关、版本与同步内容说明。
-- 前台自动同步：`MainActivity` 在 `ON_START` 调 `syncOnce()`；失败静默、状态在设置页可见。
-- 传输通知点击：`PendingIntent` 带 `EXTRA_OPEN_TRANSFER`，`MainActivity` 收到后切到传输页。
+- **`AppGraph`（依赖装配）**：
+  - 创建 `lanEndpointResolver = LanEndpointResolver(NsdMacEndpointDiscovery(context))`，注入 `SyncCoordinator(endpointResolver = lanEndpointResolver)`；创建 `TransferServer(context, settings, transferStore)`（其内部创建 `LanServiceAdvertiser(context) { settings.myDeviceId }`）。
+  - 接线 `settings.onPairingCleared = { transferServer.stop() }`：清配对（401 或用户解除）→ 停监听并注销 `_luma._tcp` 广告。
+  - 启动：若 `settings.paired != null` 则 `transferServer.start()`（进程启动即监听并广播 `role=android`，Mac 可发现）；未配对不启动、不广播。`transferPortProvider = { if (transferServer.isRunning) transferServer.port else null }`。
+  - `lanEndpointResolver` 透传给 `SettingsScreen` / `PairingScanScreen` / `TransferScreen`。
+- **`MainActivity`**：单 Activity + 底部悬浮胶囊导航四页（日历 / 股票 / 两步验证 / 传输）+ 设置整页 + 配对扫码整页；二级页（详情/编辑/扫码）隐藏大标题与底部导航，由页面自带返回钮；不单独设 `HomeScreen`，v1 不做四宫格首页。
+  - 配对成功链路 `handlePaired()`：`transferServer.start()`（注册广告）→ 立即 `syncOnce()`（信封带 `transferPort`，此时发现端点与同步缓存都可用）。
+  - 前台自动同步：`ON_START` 调 `enableAutoForeground(autoSyncEnabled)` 并触发 `syncOnce()`；重叠触发由协调器的单飞保护串行化；失败静默、状态在设置页可见。
+  - 401：同步路径由协调器清配对、传输路径由 `TransferClient.onUnauthorized` 清配对 → 均触发 `onPairingCleared` 停传输服务/广告 → 设置页/传输页回到未配对状态并展示失败原因。
+  - 传输通知点击：`PendingIntent` 带 `EXTRA_OPEN_TRANSFER`，`MainActivity` 收到后切到传输页。
+- **`SettingsScreen` / `PairingScanScreen`**：局域网同步（配对/状态/手动同步/撤销）；调用 `pairWithMac(settings, invite, endpointResolver)`（扫码与手动粘贴共用同一路径）；`parseManualPairingText` 接受整段 `luma://` 链接与 Mac 三行手动文本（`host:port` / key / `mac=`，也兼容第三行为 36 位 UUID）；配对成功保存 `seed = 邀请地址`、`host/port = 实际成功端点`；解除配对调用 `clearPaired()` 触发统一清理；401 后展示重新配对提示（失败原因来自协调器/传输结果）。两步验证密钥同步开关、版本与同步内容说明不变。
+- **`TransferScreen`**：接收开关/状态基于 `TransferServer`；配对后启动服务（幂等，`LaunchedEffect(pairing != null)` 与 `handlePaired` 双保险），未配对不启动；用 `pairingEpoch` 在端点确认/401 后重读 `settings.paired`，失败原因 `lastSendError` 在回到未配对卡时仍展示；发送时用 `endpointResolver` 构造 `TransferClient(paired, endpointResolver, onEndpointConfirmed, onUnauthorized)`；`onEndpointConfirmed` → `settings.updatePairedEndpoint`；`onUnauthorized` → `settings.clearPaired()`；发送失败（含 401、全部候选网络失败、被拒、校验失败）在队列与传输记录中明确展示，不静默；24h TTL 仅 Mac 侧提示，不拦截发送。

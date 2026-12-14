@@ -200,10 +200,13 @@ final class SyncPairingSession {
 
     private let lock = NSLock()
     private let key: Data
-    private let createdAt = Date()
+    /// 会话创建时刻。二维码有效期与设置页剩余时间都从它推算，
+    /// 重建展示（切页、刷新界面）不会把倒计时重置成 10 分钟。
+    let createdAt: Date
     private var failures: [Date] = []
 
-    init() {
+    init(createdAt: Date = Date()) {
+        self.createdAt = createdAt
         var bytes = [UInt8](repeating: 0, count: 32)
         _ = SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes)
         key = Data(bytes)
@@ -214,6 +217,11 @@ final class SyncPairingSession {
         lock.lock()
         defer { lock.unlock() }
         return key
+    }
+
+    /// 会话过期时刻（基于 `createdAt`，不是展示/重建时刻）。
+    var expiresAt: Date {
+        createdAt.addingTimeInterval(Self.validityInterval)
     }
 
     var isExpired: Bool {
@@ -262,6 +270,13 @@ final class SyncPairingSession {
 
 // MARK: - 本机局域网地址
 
+/// 一个待选的 IPv4 接口地址（`SyncLocalAddress.preferredIPv4(from:)` 的输入，便于单测）。
+struct SyncIPv4Candidate: Equatable {
+    let interface: String
+    let address: String
+    let isActive: Bool
+}
+
 enum SyncLocalAddress {
     /// 只接受回环、RFC1918、链路本地、CGNAT 与 IPv6 ULA/链路本地地址。
     /// 监听器无法直接绑定到「局域网接口」，因此在 accept 阶段按对端地址过滤。
@@ -289,24 +304,100 @@ enum SyncLocalAddress {
         }
     }
 
-    /// 取第一个非回环 IPv4（优先 en* 物理网卡）。拿不到时返回 nil，由调用方降级展示。
+    /// 127.0.0.0/8。
+    static func isLoopbackIPv4(_ address: String) -> Bool {
+        let parts = address.split(separator: ".").compactMap { Int($0) }
+        return parts.count == 4 && parts[0] == 127
+    }
+
+    /// 169.254.0.0/16。
+    static func isLinkLocalIPv4(_ address: String) -> Bool {
+        let parts = address.split(separator: ".").compactMap { Int($0) }
+        return parts.count == 4 && parts[0] == 169 && parts[1] == 254
+    }
+
+    /// 发现/拨号对端时可用的地址：本地网段、非回环、非 scoped IPv6。
+    /// 链路本地 IPv6（fe80::）缺少 scope 无法直接拨号，带 scope 又会被 `%` 排除，故直接跳过。
+    static func isUsableDiscoveredHost(_ address: String) -> Bool {
+        guard !address.isEmpty,
+              !address.contains("%"),
+              !address.contains(" "),
+              isLocalNetwork(address) else { return false }
+        if address.contains(":") {
+            let lower = address.lowercased()
+            if lower == "::1" || lower == "::" { return false }
+            if lower.hasPrefix("fe80:") { return false }
+            return true
+        }
+        return !isLoopbackIPv4(address)
+    }
+
+    /// 这些接口上的地址不作为局域网配对/传输地址：回环、VPN/隧道（utun/ipsec/ppp 等）、
+    /// Apple P2P（awdl/llw）与虚拟机网卡。`bridge*` 可能是雷雳网桥等真实局域网，保留为「其他私网」。
+    static func isIgnoredInterface(_ name: String) -> Bool {
+        let ignoredPrefixes = [
+            "lo", "utun", "ipsec", "ppp", "tun", "tap", "wg", "gif", "stf", "vti", "feth",
+            "awdl", "llw", "vmenet", "vmnet", "zt", "tailscale",
+        ]
+        let lower = name.lowercased()
+        return ignoredPrefixes.contains { lower.hasPrefix($0) }
+    }
+
+    /// 按候选排序选择本机局域网 IPv4：
+    /// 活动 en* 私网非链路本地 → 活动其他私网 → 非活动私网 → 链路本地；
+    /// 跳过回环/公网/VPN/虚拟接口，同级按接口名、地址字典序保证确定性。
+    static func preferredIPv4(from candidates: [SyncIPv4Candidate]) -> String? {
+        var best: (tier: Int, name: String, address: String)?
+        for candidate in candidates {
+            guard !isIgnoredInterface(candidate.interface),
+                  isLocalNetwork(candidate.address),
+                  !isLoopbackIPv4(candidate.address) else { continue }
+            let isEN = candidate.interface.lowercased().hasPrefix("en")
+            let isLinkLocal = isLinkLocalIPv4(candidate.address)
+            let tier: Int
+            switch (candidate.isActive, isEN, isLinkLocal) {
+            case (true, true, false): tier = 0
+            case (true, false, false): tier = 1
+            case (false, true, false): tier = 2
+            case (false, false, false): tier = 3
+            case (true, true, true): tier = 4
+            case (true, false, true): tier = 5
+            case (false, true, true): tier = 6
+            case (false, false, true): tier = 7
+            }
+            let key = (tier: tier, name: candidate.interface.lowercased(), address: candidate.address)
+            if let current = best {
+                if key.tier < current.tier
+                    || (key.tier == current.tier && (key.name < current.name
+                        || (key.name == current.name && key.address < current.address))) {
+                    best = key
+                }
+            } else {
+                best = key
+            }
+        }
+        return best?.address
+    }
+
+    /// 取当前可用的局域网 IPv4（优先活动的 en* 物理网卡私网地址）。
+    /// 拿不到时返回 nil，由调用方降级展示。
     static func ipv4() -> String? {
         var interfaces: UnsafeMutablePointer<ifaddrs>?
         guard getifaddrs(&interfaces) == 0, let first = interfaces else { return nil }
         defer { freeifaddrs(first) }
 
-        var fallback: String?
+        var candidates: [SyncIPv4Candidate] = []
         var cursor: UnsafeMutablePointer<ifaddrs>? = first
         while let current = cursor {
             defer { cursor = current.pointee.ifa_next }
             guard let socket = current.pointee.ifa_addr, socket.pointee.sa_family == UInt8(AF_INET) else { continue }
             let name = String(cString: current.pointee.ifa_name)
             guard let address = nameAddress(socket) else { continue }
-            if name.hasPrefix("en") { return address }
-            if name.hasPrefix("lo") { continue }
-            fallback = fallback ?? address
+            let flags = current.pointee.ifa_flags
+            let isActive = (flags & UInt32(IFF_UP)) != 0 && (flags & UInt32(IFF_RUNNING)) != 0
+            candidates.append(SyncIPv4Candidate(interface: name, address: address, isActive: isActive))
         }
-        return fallback
+        return preferredIPv4(from: candidates)
     }
 
     private static func nameAddress(_ socket: UnsafeMutablePointer<sockaddr>) -> String? {

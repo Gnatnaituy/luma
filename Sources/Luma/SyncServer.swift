@@ -61,23 +61,97 @@ enum SyncHTTPError: Error {
     case internalError
 }
 
+// MARK: - 监听启动策略（纯状态，便于单测）
+
+/// `SyncServer` 的监听启动策略：
+/// - 首次尝试固定端口；失败（端口被占用/绑定失败）后回退一次系统临时端口；
+/// - 每次尝试与每次 `stop()` 都推进代际；旧代际（旧 listener）的迟到回调一律忽略；
+/// - `stop()` 之后旧 listener 的 failed/cancelled 不会再触发回退或状态回调。
+struct SyncListenerLifecycle: Equatable {
+    enum Port: Equatable {
+        case fixed(UInt16)
+        case ephemeral
+    }
+
+    enum Transition: Equatable {
+        /// 回调属于旧代际或已停止：忽略。
+        case ignore
+        /// 当前 listener ready。
+        case ready
+        /// 当前 listener 失败，应使用新代际回退到临时端口。
+        case fallback(generation: UInt64, port: Port)
+        /// 固定端口与临时端口都失败：上报离线。
+        case failed
+        /// 当前 listener 被取消：上报离线。
+        case cancelled
+    }
+
+    private(set) var generation: UInt64 = 0
+    private(set) var isUsingFallback = false
+
+    /// 开始一轮启动：返回本次尝试的代际与端口（固定端口）。
+    mutating func start(fixedPort: UInt16) -> (generation: UInt64, port: Port) {
+        generation &+= 1
+        isUsingFallback = false
+        return (generation, .fixed(fixedPort))
+    }
+
+    /// 停止：推进代际，使所有在途回调失效；之后不再回退。
+    mutating func stop() {
+        generation &+= 1
+        isUsingFallback = false
+    }
+
+    mutating func handleReady(generation attempt: UInt64) -> Transition {
+        guard attempt == generation else { return .ignore }
+        return .ready
+    }
+
+    mutating func handleFailure(generation attempt: UInt64) -> Transition {
+        guard attempt == generation else { return .ignore }
+        if !isUsingFallback {
+            isUsingFallback = true
+            generation &+= 1
+            return .fallback(generation: generation, port: .ephemeral)
+        }
+        isUsingFallback = false
+        return .failed
+    }
+
+    mutating func handleCancelled(generation attempt: UInt64) -> Transition {
+        guard attempt == generation else { return .ignore }
+        generation &+= 1
+        isUsingFallback = false
+        return .cancelled
+    }
+}
+
 // MARK: - 同步服务器
 
 /// 局域网同步服务端（协议 §1–§3）。`NWListener` 上手写 HTTP/1.1 子集，
 /// 零第三方依赖；仅接受 `/v1/pair`、`/v1/sync` 与 `/v1/transfer/*` 路由。
 /// 传输层监听所有网卡，但在 accept 阶段拒绝非局域网/回环地址（协议 §1）。
+///
+/// 监听端口优先固定为 `preferredPort`，被占用时回退系统临时端口；Bonjour 广播
+/// `_luma._tcp`（`Luma-<deviceId 前 8 位>`，TXT 见 `SyncBonjour`），端口由 SRV 携带。
+/// 生命周期方法（`start`/`stop`）与状态回调都在主线程串行执行。
 final class SyncServer {
     static let enabledStorageKey = "luma.sync.enabled.v1"
     static let maximumHeaderBytes = 64 * 1024
     static let maximumBodyBytes = 8 * 1024 * 1024
+    /// 首选固定端口：Android 端与配对二维码/旧缓存可预期同一端口；被占用时回退临时端口。
+    static let preferredPort: UInt16 = 47821
 
     private let engine: SyncEngine
     private let registry: SyncDeviceRegistry
     private let transferHandler: (any SyncTransferHandling)?
     private let queue = DispatchQueue(label: "app.luma.sync.server")
+    /// 以下生命周期状态只在主线程读写（start/stop 与派发回主线程的 listener 回调）。
     private var listener: NWListener?
+    private var lifecycle = SyncListenerLifecycle()
     private var buffers: [ObjectIdentifier: Data] = [:]
     private var remoteAddresses: [ObjectIdentifier: String] = [:]
+    private let sessionLock = NSLock()
     private var session: SyncPairingSession?
 
     var onStateChanged: ((Bool) -> Void)?
@@ -103,39 +177,100 @@ final class SyncServer {
 
     func start() {
         guard listener == nil else { return }
-        let parameters = NWParameters.tcp
-        do {
-            let listener = try NWListener(using: parameters, on: .any)
-            let record = NWTXTRecord(["v": "1"])
-            listener.service = NWListener.Service(name: "Luma", type: "_luma._tcp", txtRecord: record)
-            listener.newConnectionHandler = { [weak self] connection in
-                self?.accept(connection)
-            }
-            listener.stateUpdateHandler = { [weak self] state in
-                switch state {
-                case .ready:
-                    self?.renewPairingSession()
-                    self?.onStateChanged?(true)
-                case .failed, .cancelled:
-                    self?.onStateChanged?(false)
-                default:
-                    break
-                }
-            }
-            self.listener = listener
-            listener.start(queue: queue)
-        } catch {
-            listener = nil
-            onStateChanged?(false)
-        }
+        let attempt = lifecycle.start(fixedPort: Self.preferredPort)
+        launchListener(port: Self.endpointPort(for: attempt.port), generation: attempt.generation)
     }
 
     func stop() {
-        listener?.cancel()
+        // 先推进代际再取消：旧 listener 的 cancelled/failed 回调会因代际与身份不匹配被丢弃，
+        // 既不会清掉之后的 listener，也不会在 stop 后触发回退。
+        lifecycle.stop()
+        let old = listener
         listener = nil
-        buffers.removeAll()
-        session = nil
+        old?.cancel()
+        queue.async { [weak self] in
+            self?.buffers.removeAll()
+            self?.remoteAddresses.removeAll()
+        }
+        setSession(nil)
         onStateChanged?(false)
+    }
+
+    private static func endpointPort(for port: SyncListenerLifecycle.Port) -> NWEndpoint.Port {
+        switch port {
+        case .fixed(let value): return NWEndpoint.Port(rawValue: value) ?? .any
+        case .ephemeral: return .any
+        }
+    }
+
+    private func launchListener(port: NWEndpoint.Port, generation: UInt64) {
+        let isFallback = lifecycle.isUsingFallback
+        do {
+            let listener = try NWListener(using: .tcp, on: port)
+            listener.service = NWListener.Service(
+                name: SyncBonjour.serviceName(deviceId: engine.deviceId),
+                type: SyncBonjour.serviceType,
+                txtRecord: SyncBonjour.txtRecord(deviceId: engine.deviceId, role: .mac)
+            )
+            listener.newConnectionHandler = { [weak self] connection in
+                self?.accept(connection)
+            }
+            listener.stateUpdateHandler = { [weak self, weak listener] state in
+                guard let self, let listener else { return }
+                self.handleListenerState(state, listener: listener, generation: generation)
+            }
+            self.listener = listener
+            listener.start(queue: queue)
+            SyncLog.info("sync listener starting (port=\(isFallback ? "ephemeral" : String(port.rawValue)), fallback=\(isFallback))")
+        } catch {
+            SyncLog.error("sync listener init failed (port=\(isFallback ? "ephemeral" : String(port.rawValue))): \(error)")
+            handleListenerFailure(generation: generation)
+        }
+    }
+
+    /// listener 回调在内部队列上；统一切回主线程处理，与 start/stop 串行。
+    private func handleListenerState(_ state: NWListener.State, listener: NWListener, generation: UInt64) {
+        DispatchQueue.main.async { [weak self, weak listener] in
+            guard let self, let listener else { return }
+            // 身份 + 代际双重校验：旧 listener 的迟到回调（stop 后、回退后）直接丢弃。
+            guard generation == self.lifecycle.generation, self.listener === listener else { return }
+            switch state {
+            case .ready:
+                _ = self.lifecycle.handleReady(generation: generation)
+                SyncLog.info("sync listener ready on port \(listener.port?.rawValue ?? 0) service=\(SyncBonjour.serviceName(deviceId: self.engine.deviceId))")
+                self.renewPairingSession()
+                self.onStateChanged?(true)
+            case .failed(let error):
+                SyncLog.error("sync listener failed: \(error)")
+                self.listener = nil
+                listener.cancel()
+                self.handleListenerFailure(generation: generation)
+            case .cancelled:
+                _ = self.lifecycle.handleCancelled(generation: generation)
+                SyncLog.info("sync listener cancelled")
+                self.listener = nil
+                self.onStateChanged?(false)
+            case .waiting(let error):
+                SyncLog.info("sync listener waiting: \(error)")
+            default:
+                break
+            }
+        }
+    }
+
+    /// 启动/绑定失败：固定端口失败回退一次临时端口；临时端口再失败才上报离线。
+    private func handleListenerFailure(generation: UInt64) {
+        switch lifecycle.handleFailure(generation: generation) {
+        case .fallback(let nextGeneration, let port):
+            SyncLog.info("sync listener falling back to ephemeral port (generation=\(nextGeneration))")
+            launchListener(port: Self.endpointPort(for: port), generation: nextGeneration)
+        case .failed:
+            listener = nil
+            SyncLog.error("sync listener failed on fixed and ephemeral ports")
+            onStateChanged?(false)
+        case .ignore, .ready, .cancelled:
+            break
+        }
     }
 
     // MARK: - 配对会话
@@ -144,11 +279,21 @@ final class SyncServer {
     @discardableResult
     func renewPairingSession() -> SyncPairingSession {
         let session = SyncPairingSession()
-        self.session = session
+        setSession(session)
         return session
     }
 
-    var pairingSession: SyncPairingSession? { session }
+    var pairingSession: SyncPairingSession? {
+        sessionLock.lock()
+        defer { sessionLock.unlock() }
+        return session
+    }
+
+    private func setSession(_ newValue: SyncPairingSession?) {
+        sessionLock.lock()
+        session = newValue
+        sessionLock.unlock()
+    }
 
     // MARK: - 连接处理
 
@@ -377,7 +522,7 @@ final class SyncServer {
             completion(.failure(.malformed))
             return
         }
-        guard let session,
+        guard let session = pairingSession,
               session.verify(deviceId: body.deviceId, deviceName: body.deviceName, platform: body.platform, proof: body.proof) else {
             completion(.failure(.forbidden))
             return

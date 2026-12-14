@@ -76,6 +76,7 @@ import app.luma.android.core.ui.LumaPalette
 import app.luma.android.core.ui.LumaProgressBar
 import app.luma.android.core.ui.LumaSectionHeader
 import app.luma.android.core.ui.LumaTextField
+import app.luma.android.sync.LanEndpointResolver
 import app.luma.android.sync.SyncSettingsStore
 import kotlinx.coroutines.launch
 import java.io.File
@@ -116,6 +117,7 @@ fun TransferScreen(
     settings: SyncSettingsStore,
     server: TransferServer,
     store: TransferStore,
+    endpointResolver: LanEndpointResolver? = null,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -124,7 +126,12 @@ fun TransferScreen(
     val queue = remember { mutableStateListOf<TransferQueueItem>() }
     var receivingEnabled by remember { mutableStateOf(store.isReceivingEnabled) }
     var textDraft by remember { mutableStateOf("") }
-    val pairing = settings.paired
+    // settings 不是 Compose state：用 epoch 在端点确认/401 清配对后主动重新读取配对信息，
+    // 让传输页能立即回到未配对状态（或刷新显示的最近成功端点）。
+    var pairingEpoch by remember { mutableStateOf(0) }
+    val pairing = remember(pairingEpoch) { settings.paired }
+    // 最近一次发送失败原因：401 清配对后发送区会切回未配对卡，这里保留失败原因反馈（不静默）。
+    var lastSendError by remember { mutableStateOf<String?>(null) }
 
     // 配对即监听（幂等；整合层也可在 AppGraph 装配时提前 start）。
     LaunchedEffect(pairing != null) {
@@ -142,13 +149,27 @@ fun TransferScreen(
         size: Long,
         perform: suspend (TransferClient, onProgress: (confirmed: Long, total: Long) -> Unit) -> TransferSendResult,
     ) {
-        val current = pairing ?: return
+        // 发送时重新读取配对信息，避免页面持有的旧快照覆盖已刷新的 last-known-good。
+        val current = settings.paired ?: return
         // 新发送开始时清掉已完成的队列项（同 Mac 端 sendTasks 语义）。
         queue.removeAll { it.isDone }
         val id = newTransferId()
         queue.add(TransferQueueItem(id, kind, name, size, confirmed = 0, error = null, isDone = false))
         scope.launch {
-            val client = TransferClient(current)
+            val client = TransferClient(
+                paired = current,
+                endpointResolver = endpointResolver,
+                // announce 回包 AEAD 验证通过（确认端点可达且鉴权成功）后刷新 last-known-good。
+                onEndpointConfirmed = { endpoint ->
+                    settings.updatePairedEndpoint(endpoint.host, endpoint.port)
+                    pairingEpoch++
+                },
+                // 401：清配对 → onPairingCleared 停 TransferServer/NSD 广告；epoch 触发 UI 重组回未配对。
+                onUnauthorized = {
+                    settings.clearPaired()
+                    pairingEpoch++
+                },
+            )
             val result = perform(client) { confirmed, _ -> updateProgress(id, confirmed) }
             val index = queue.indexOfFirst { it.id == id }
             val status: String
@@ -157,12 +178,14 @@ fun TransferScreen(
                 is TransferSendResult.Success -> {
                     status = TransferRecord.STATUS_DONE
                     remotePath = result.remotePath
+                    lastSendError = null
                     if (index >= 0) queue[index] = queue[index].copy(confirmed = size, isDone = true)
                 }
 
                 is TransferSendResult.Failure -> {
                     status = TransferRecord.STATUS_FAILED
                     remotePath = ""
+                    lastSendError = result.reason
                     if (index >= 0) queue[index] = queue[index].copy(error = result.reason, isDone = true)
                 }
             }
@@ -265,6 +288,16 @@ fun TransferScreen(
     ) {
         if (pairing == null) {
             item { UnpairedCard() }
+            lastSendError?.let { message ->
+                item {
+                    Text(
+                        text = message,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(horizontal = 4.dp),
+                    )
+                }
+            }
         } else {
             item {
                 TransferStatusCard(
