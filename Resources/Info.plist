@@ -54,6 +54,12 @@
 				<string>NSFilenamesPboardType</string>
 				<string>public.url</string>
 			</array>
+			<key>NSSendFileTypes</key>
+			<array>
+				<string>public.item</string>
+				<string>public.content</string>
+				<string>public.data</string>
+			</array>
 		</dict>
 		<dict>
 			<key>NSMenuItem</key>

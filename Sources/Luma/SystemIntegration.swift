@@ -7,10 +7,12 @@ import Foundation
 /// - `luma://translate?text=hello`
 /// - `luma://send?text=hello`
 /// - `luma://plugin?name=calendar`
+/// - `luma://share?session=<uuid>` (staged content from the macOS Share Extension)
 enum LumaURLCommand: Equatable {
     case translate(text: String)
     case send(text: String)
     case openPlugin(Plugin)
+    case shareInbox(session: String)
 
     static func parse(_ url: URL) -> LumaURLCommand? {
         guard url.scheme?.lowercased() == "luma" else { return nil }
@@ -31,6 +33,9 @@ enum LumaURLCommand: Equatable {
         case "plugin":
             guard let name = query["name"], let plugin = Plugin(rawValue: name) else { return nil }
             return .openPlugin(plugin)
+        case "share":
+            guard let session = query["session"], UUID(uuidString: session) != nil else { return nil }
+            return .shareInbox(session: session)
         default:
             return nil
         }

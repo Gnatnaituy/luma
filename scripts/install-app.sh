@@ -49,5 +49,11 @@ fi
 
 touch "$INSTALL_APP"
 "$LSREGISTER" -f "$INSTALL_APP"
+# 注册并启用内嵌的 Share Extension（Finder 右键「共享」菜单）。
+SHARE_EXTENSION="$INSTALL_APP/Contents/PlugIns/LumaShare.appex"
+if [[ -e "$SHARE_EXTENSION" ]]; then
+  /usr/bin/pluginkit -a "$SHARE_EXTENSION" >/dev/null 2>&1 || true
+  /usr/bin/pluginkit -e use -i app.luma.launcher.share >/dev/null 2>&1 || true
+fi
 open "$INSTALL_APP"
 echo "$INSTALL_APP"

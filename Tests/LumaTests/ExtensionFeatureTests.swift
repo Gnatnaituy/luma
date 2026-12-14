@@ -323,6 +323,33 @@ struct SystemIntegrationTests {
     }
 
     @Test
+    func shareInboxURLParsesAndConsumesStagedPayload() throws {
+        let session = UUID().uuidString.lowercased()
+        let url = try #require(URL(string: "luma://share?session=\(session)"))
+        #expect(LumaURLCommand.parse(url) == .shareInbox(session: session))
+        #expect(LumaURLCommand.parse(try #require(URL(string: "luma://share?session=bad"))) == nil)
+
+        let root = extensionTempDirectory("share-inbox")
+        let sessionDirectory = root.appendingPathComponent(session, isDirectory: true)
+        let fileDirectory = sessionDirectory.appendingPathComponent("0", isDirectory: true)
+        try FileManager.default.createDirectory(at: fileDirectory, withIntermediateDirectories: true)
+        let fileURL = fileDirectory.appendingPathComponent("note.txt")
+        try Data("hello".utf8).write(to: fileURL)
+
+        let manifest = ShareInbox.Manifest(files: ["0/note.txt", "../escape.txt"], text: "  caption  ")
+        try JSONEncoder().encode(manifest).write(
+            to: sessionDirectory.appendingPathComponent("manifest.json")
+        )
+        let payload = try #require(ShareInbox.consume(session: session, directory: root))
+        #expect(payload.files.map(\.lastPathComponent) == ["note.txt"])
+        #expect(payload.text == "caption")
+
+        ShareInbox.cleanup(session: session, directory: root)
+        #expect(!FileManager.default.fileExists(atPath: sessionDirectory.path))
+        #expect(ShareInbox.consume(session: "not-a-uuid", directory: root) == nil)
+    }
+
+    @Test
     func versionedFileReportsCorruptAndFutureDocuments() throws {
         let directory = extensionTempDirectory("versioned")
         let file = VersionedJSONFile(fileName: "state.json", directory: directory)

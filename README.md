@@ -65,7 +65,7 @@ cd luma
 
 Luma 还有一个轻量的 Android 客户端（`android/`，Kotlin + Compose），移植日历、股票、两步验证三个插件并支持与 Mac 互传文件，通过局域网与 Mac 端双向同步，无需云端账号。Android 端支持从系统分享面板直接把文本/文件分享到 Luma 发给 Mac、快捷设置磁贴触发同步，设置页带连接诊断（端点/seed/错误重试/厂商联网权限提示）。两端通过 Bonjour/NSD 在局域网内互相发现（服务类型 `_luma._tcp`），Mac 优先使用固定端口 47821；路由器 DHCP 换 IP 后，Android 端按「发现端点 → 最近成功端点 → 配对时的初始地址」自动重试，通常无需重新配对。设计与协议见 [docs/android-design.md](docs/android-design.md)、[docs/sync-protocol.md](docs/sync-protocol.md) 与 [docs/transfer-protocol.md](docs/transfer-protocol.md)。
 
-搜索支持中文拼音与首字母、模糊匹配和最近使用频率加权；文件搜索在 Spotlight 无结果时会回退扫描常用目录。其他 App 的「服务」菜单可把选中的文本或文件「用 Luma 发送到手机」或「用 Luma 翻译」，也支持 `luma://translate?text=…`、`luma://send?text=…`、`luma://plugin?name=…` 链接。
+搜索支持中文拼音与首字母、模糊匹配和最近使用频率加权；文件搜索在 Spotlight 无结果时会回退扫描常用目录。Finder 等应用右键 →「共享 / Share」中可直接选择 **Luma** 把文件或文本发送到已配对手机（macOS Share Extension，内嵌在 `Luma.app/Contents/PlugIns/LumaShare.appex`）；右键 →「服务」菜单也提供「用 Luma 发送到手机」与「用 Luma 翻译」，并支持 `luma://translate?text=…`、`luma://send?text=…`、`luma://plugin?name=…`、`luma://share?session=…` 链接。若共享菜单没有出现 Luma，可在共享菜单底部「编辑扩展…」或「系统设置 → 通用 → 登录项与扩展 → 共享」中启用。
 
 编码小助手把 28 个工具按 JSON / 编码 / 哈希 / 命名 / 生成 / 文本分页，输入与输出都带 JSON 语法高亮，结果可以一键「交换」回输入做连续处理：
 
@@ -147,6 +147,7 @@ Sources/Luma/
 └── Localization.swift       # 中文与 English 本地化
 
 Tests/LumaTests/             # 核心、日历、性能、同步/传输与功能测试
+Sources/LumaShareExtension/ # macOS Share Extension（Finder 右键共享菜单）
 android/                    # Android 客户端（Kotlin + Compose，含架构契约与共享 fixtures 测试）
 scripts/                     # 构建、打包、安装与测试脚本
 Resources/                   # Info.plist 与应用图标

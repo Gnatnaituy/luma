@@ -234,6 +234,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         case .openPlugin(let plugin):
             showPanel()
             model.openPlugin(plugin)
+        case .shareInbox(let session):
+            handleShareInbox(session)
+        }
+    }
+
+    private func handleShareInbox(_ session: String) {
+        guard let payload = ShareInbox.consume(session: session) else {
+            ShareInbox.cleanup(session: session)
+            return
+        }
+        sendToPhone(files: payload.files, text: payload.text) {
+            ShareInbox.cleanup(session: session)
         }
     }
 
@@ -247,10 +259,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         model.openPlugin(.translate, input: text)
     }
 
-    private func sendToPhone(files: [URL], text: String?) {
+    private func sendToPhone(files: [URL], text: String?, cleanup: (() -> Void)? = nil) {
         let trimmedText = text?.trimmingCharacters(in: .whitespacesAndNewlines)
         let hasText = !(trimmedText ?? "").isEmpty
-        guard !files.isEmpty || hasText else { return }
+        guard !files.isEmpty || hasText else {
+            cleanup?()
+            return
+        }
         let targets = transferManager.sendTargets
         guard let target = targets.first(where: { $0.isOnline }) ?? targets.first else {
             showPanel()
@@ -262,10 +277,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                     "Pair with the Android app in Settings → LAN Sync first."
                 )
             )
+            cleanup?()
             return
         }
         Task { @MainActor [weak self] in
-            guard let self else { return }
+            guard let self else {
+                cleanup?()
+                return
+            }
             var sentCount = 0
             for file in files {
                 if await self.transferManager.send(fileURL: file, to: target) { sentCount += 1 }
@@ -273,6 +292,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             if hasText, let trimmedText {
                 if await self.transferManager.send(text: trimmedText, to: target) { sentCount += 1 }
             }
+            cleanup?()
             let total = files.count + (hasText ? 1 : 0)
             if sentCount < total {
                 self.presentMessage(

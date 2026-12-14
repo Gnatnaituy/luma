@@ -11,6 +11,10 @@ export CLANG_MODULE_CACHE_PATH="$BUILD_ROOT/ModuleCache"
 mkdir -p "$CLANG_MODULE_CACHE_PATH" "$BUILD_ROOT/release"
 
 SOURCE_FILES=("$PROJECT_DIR"/Sources/Luma/*.swift)
+EXTENSION_SOURCES=("$PROJECT_DIR"/Sources/LumaShareExtension/*.swift)
+EXTENSION_NAME="LumaShare"
+EXTENSION_BUNDLE="$APP_DIR/Contents/PlugIns/LumaShare.appex"
+EXTENSION_EXECUTABLE="$BUILD_ROOT/release/$EXTENSION_NAME"
 
 # 默认只编本机架构；`--universal` 同时编 arm64 与 x86_64 再合成通用二进制，
 # 供发布用的 DMG 使用（Intel 机器也能跑）。
@@ -34,7 +38,23 @@ if [[ -n "$SDK_PATH" ]]; then
 fi
 
 SLICES=()
+EXTENSION_SLICES=()
 for arch in "${ARCHS[@]}"; do
+  ext_slice="$BUILD_ROOT/release/$EXTENSION_NAME-$arch"
+  swiftc \
+    -parse-as-library \
+    -swift-version 5 \
+    -O \
+    -module-name "$EXTENSION_NAME" \
+    -target "$arch-apple-macosx14.4" \
+    "${SDK_ARGS[@]}" \
+    -framework AppKit \
+    -framework UniformTypeIdentifiers \
+    "${EXTENSION_SOURCES[@]}" \
+    -Xlinker -e -Xlinker _NSExtensionMain \
+    -o "$ext_slice"
+  EXTENSION_SLICES+=("$ext_slice")
+
   slice="$BUILD_ROOT/release/Luma-$arch"
   swiftc \
     -parse-as-library \
@@ -61,7 +81,21 @@ else
   cp "${SLICES[1]}" "$EXECUTABLE"
 fi
 
+if (( ${#EXTENSION_SLICES[@]} > 1 )); then
+  lipo -create "${EXTENSION_SLICES[@]}" -output "$EXTENSION_EXECUTABLE"
+else
+  cp "${EXTENSION_SLICES[1]}" "$EXTENSION_EXECUTABLE"
+fi
+
 mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources"
+rm -rf "$EXTENSION_BUNDLE"
+mkdir -p "$EXTENSION_BUNDLE/Contents/MacOS" "$EXTENSION_BUNDLE/Contents/Resources"
+cp "$EXTENSION_EXECUTABLE" "$EXTENSION_BUNDLE/Contents/MacOS/$EXTENSION_NAME"
+cp "$PROJECT_DIR/Resources/LumaShareExtension-Info.plist" "$EXTENSION_BUNDLE/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD_NUMBER" "$EXTENSION_BUNDLE/Contents/Info.plist"
+cp "$PROJECT_DIR/Resources/Luma.icns" "$EXTENSION_BUNDLE/Contents/Resources/Luma.icns"
+chmod +x "$EXTENSION_BUNDLE/Contents/MacOS/$EXTENSION_NAME"
+
 cp "$EXECUTABLE" "$APP_DIR/Contents/MacOS/Luma"
 cp "$PROJECT_DIR/Resources/Info.plist" "$APP_DIR/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD_NUMBER" "$APP_DIR/Contents/Info.plist"
@@ -70,21 +104,29 @@ cp "$PROJECT_DIR/Resources/Luma.icns" "$APP_DIR/Contents/Resources/Luma.icns"
 cp "$PROJECT_DIR/Resources/holidays.json" "$APP_DIR/Contents/Resources/holidays.json"
 chmod +x "$APP_DIR/Contents/MacOS/Luma"
 
-# 签名：
-# · ad-hoc（默认）：保留固定的 designated requirement，让重新编译后的 App 仍能匹配
-#   之前的 macOS TCC 权限；--deep 仅在这个本地流程保留，行为与之前完全一致。
-# · Developer ID（发布/公证）：不覆盖 designated requirement，由证书与 identifier 自动
-#   生成，TCC 权限随开发者身份稳定；同时启用 hardened runtime 与安全时间戳，这是
-#   notarytool 公证的硬性要求。bundle 内没有嵌套代码，不需要 --deep。
+# 签名：先签嵌套的 Share Extension，再签外层 App（不使用 --deep，避免覆盖扩展的
+# entitlements）。ad-hoc 保留固定 designated requirement 以维持 TCC 权限；Developer ID
+# 启用 hardened runtime 与安全时间戳（公证要求）。
 if [[ "$SIGN_IDENTITY" == "-" ]]; then
   codesign \
     --force \
-    --deep \
+    --sign - \
+    --entitlements "$PROJECT_DIR/Resources/LumaShare.entitlements" \
+    "$EXTENSION_BUNDLE"
+  codesign \
+    --force \
     --sign - \
     --requirements '=designated => identifier "app.luma.launcher"' \
     "$APP_DIR"
 else
   echo "note: signing with $SIGN_IDENTITY (hardened runtime + timestamp)" >&2
+  codesign \
+    --force \
+    --options runtime \
+    --timestamp \
+    --sign "$SIGN_IDENTITY" \
+    --entitlements "$PROJECT_DIR/Resources/LumaShare.entitlements" \
+    "$EXTENSION_BUNDLE"
   codesign \
     --force \
     --options runtime \
