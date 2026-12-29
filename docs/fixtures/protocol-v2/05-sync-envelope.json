@@ -1,0 +1,802 @@
+{
+  "name": "sync-envelope-v2",
+  "canonicalVectors": [
+    {
+      "name": "windows-full-snapshot",
+      "envelope": {
+        "protocol": 2,
+        "deviceId": "22222222-2222-4222-8222-222222222222",
+        "deviceName": "Windows PC",
+        "platform": "windows",
+        "appVersion": "2.0.1",
+        "syncedAt": 1765432100.5,
+        "transferPort": 47821,
+        "datasets": {
+          "calendar.events": {
+            "records": [
+              {
+                "id": "e2",
+                "deviceId": "22222222-2222-4222-8222-222222222222",
+                "updatedAt": 1765432000.25,
+                "deletedAt": null,
+                "payload": {
+                  "createdAt": 1765430000.5,
+                  "date": 1765500000.125,
+                  "reminderLead": 15,
+                  "title": "牙医复诊"
+                }
+              },
+              {
+                "id": "e1",
+                "deviceId": "11111111-1111-4111-8111-111111111111",
+                "updatedAt": 1765431000.5,
+                "deletedAt": 1765431000.5,
+                "payload": {}
+              }
+            ]
+          },
+          "twofactor.accounts": {
+            "records": [
+              {
+                "id": "a1",
+                "deviceId": "22222222-2222-4222-8222-222222222222",
+                "updatedAt": 1765431500.5,
+                "deletedAt": null,
+                "payload": {
+                  "algorithm": "sha1",
+                  "createdAt": 1765431500.5,
+                  "digits": 6,
+                  "issuer": "GitHub",
+                  "name": "dev@example.com",
+                  "period": 30
+                }
+              }
+            ]
+          },
+          "future.unknownDataset": {
+            "records": [
+              {
+                "id": "x1",
+                "deviceId": "22222222-2222-4222-8222-222222222222",
+                "updatedAt": 1,
+                "deletedAt": null,
+                "payload": {
+                  "anything": "保留未知数据集",
+                  "nested": {
+                    "a": [
+                      1,
+                      2.5,
+                      null,
+                      true
+                    ],
+                    "b": 2
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "canonicalJson": "{\"appVersion\":\"2.0.1\",\"datasets\":{\"calendar.events\":{\"records\":[{\"deletedAt\":null,\"deviceId\":\"22222222-2222-4222-8222-222222222222\",\"id\":\"e2\",\"payload\":{\"createdAt\":1765430000.5,\"date\":1765500000.125,\"reminderLead\":15,\"title\":\"牙医复诊\"},\"updatedAt\":1765432000.25},{\"deletedAt\":1765431000.5,\"deviceId\":\"11111111-1111-4111-8111-111111111111\",\"id\":\"e1\",\"payload\":{},\"updatedAt\":1765431000.5}]},\"future.unknownDataset\":{\"records\":[{\"deletedAt\":null,\"deviceId\":\"22222222-2222-4222-8222-222222222222\",\"id\":\"x1\",\"payload\":{\"anything\":\"保留未知数据集\",\"nested\":{\"a\":[1,2.5,null,true],\"b\":2}},\"updatedAt\":1}]},\"twofactor.accounts\":{\"records\":[{\"deletedAt\":null,\"deviceId\":\"22222222-2222-4222-8222-222222222222\",\"id\":\"a1\",\"payload\":{\"algorithm\":\"sha1\",\"createdAt\":1765431500.5,\"digits\":6,\"issuer\":\"GitHub\",\"name\":\"dev@example.com\",\"period\":30},\"updatedAt\":1765431500.5}]}},\"deviceId\":\"22222222-2222-4222-8222-222222222222\",\"deviceName\":\"Windows PC\",\"platform\":\"windows\",\"protocol\":2,\"syncedAt\":1765432100.5,\"transferPort\":47821}"
+    },
+    {
+      "name": "tombstone-payload-normalized",
+      "envelope": {
+        "protocol": 2,
+        "deviceId": "33333333-3333-4333-8333-333333333333",
+        "deviceName": "Pixel",
+        "platform": "android",
+        "appVersion": "2.1.0",
+        "syncedAt": 1765432200.5,
+        "datasets": {
+          "calendar.events": {
+            "records": [
+              {
+                "id": "e1",
+                "deviceId": "33333333-3333-4333-8333-333333333333",
+                "updatedAt": 1765432000.5,
+                "deletedAt": 1765432000.5,
+                "payload": {
+                  "ignored": true
+                }
+              }
+            ]
+          }
+        }
+      },
+      "canonicalJson": "{\"appVersion\":\"2.1.0\",\"datasets\":{\"calendar.events\":{\"records\":[{\"deletedAt\":1765432000.5,\"deviceId\":\"33333333-3333-4333-8333-333333333333\",\"id\":\"e1\",\"payload\":{},\"updatedAt\":1765432000.5}]}},\"deviceId\":\"33333333-3333-4333-8333-333333333333\",\"deviceName\":\"Pixel\",\"platform\":\"android\",\"protocol\":2,\"syncedAt\":1765432200.5}"
+    }
+  ],
+  "canonicalPayloadVectors": [
+    {
+      "label": "object-keys-and-array",
+      "payload": {
+        "b": 1,
+        "a": [
+          true,
+          null,
+          "x"
+        ],
+        "é": {
+          "z": 2,
+          "Z": 1
+        }
+      },
+      "canonical": "{\"a\":[true,null,\"x\"],\"b\":1,\"é\":{\"Z\":1,\"z\":2}}"
+    },
+    {
+      "label": "numbers",
+      "payload": {
+        "n": [
+          0,
+          0,
+          1,
+          1.5,
+          100,
+          100000000000000000000,
+          1e+21,
+          1e-7,
+          0.000001,
+          0.1
+        ]
+      },
+      "canonical": "{\"n\":[0,0,1,1.5,100,100000000000000000000,1e+21,1e-7,0.000001,0.1]}"
+    },
+    {
+      "label": "string-escapes",
+      "payload": {
+        "s": "a\"b\\c\n\t\r\b\f\u0001/é😀"
+      },
+      "canonical": "{\"s\":\"a\\\"b\\\\c\\n\\t\\r\\b\\f\\u0001/é😀\"}"
+    },
+    {
+      "label": "tombstone-payload-equivalence",
+      "payload": {},
+      "canonical": "{}"
+    }
+  ],
+  "mergeCases": [
+    {
+      "name": "pass-through-and-lww",
+      "local": {
+        "protocol": 2,
+        "deviceId": "22222222-2222-4222-8222-222222222222",
+        "deviceName": "Windows PC",
+        "platform": "windows",
+        "appVersion": "2.0.1",
+        "syncedAt": 1000.5,
+        "datasets": {
+          "calendar.events": {
+            "records": [
+              {
+                "id": "e1",
+                "deviceId": "22222222-2222-4222-8222-222222222222",
+                "updatedAt": 900.5,
+                "deletedAt": null,
+                "payload": {
+                  "createdAt": 800.5,
+                  "date": 9000.5,
+                  "reminderLead": null,
+                  "title": "Windows 新增"
+                }
+              }
+            ]
+          },
+          "twofactor.accounts": {
+            "records": [
+              {
+                "id": "a1",
+                "deviceId": "22222222-2222-4222-8222-222222222222",
+                "updatedAt": 950.5,
+                "deletedAt": null,
+                "payload": {
+                  "algorithm": "sha1",
+                  "createdAt": 950.5,
+                  "digits": 6,
+                  "issuer": "GitHub",
+                  "name": "dev@example.com",
+                  "period": 30
+                }
+              },
+              {
+                "id": "a2",
+                "deviceId": "22222222-2222-4222-8222-222222222222",
+                "updatedAt": 960.5,
+                "deletedAt": null,
+                "payload": {
+                  "algorithm": "sha256",
+                  "createdAt": 960.5,
+                  "digits": 6,
+                  "issuer": "AWS",
+                  "name": "root",
+                  "period": 30
+                }
+              }
+            ]
+          }
+        }
+      },
+      "remote": {
+        "protocol": 2,
+        "deviceId": "11111111-1111-4111-8111-111111111111",
+        "deviceName": "MacBook Pro",
+        "platform": "macos",
+        "appVersion": "2.0.1",
+        "syncedAt": 1000.5,
+        "datasets": {
+          "calendar.events": {
+            "records": [
+              {
+                "id": "e1",
+                "deviceId": "11111111-1111-4111-8111-111111111111",
+                "updatedAt": 800.5,
+                "deletedAt": null,
+                "payload": {
+                  "createdAt": 700.5,
+                  "date": 9000.5,
+                  "reminderLead": 15,
+                  "title": "Mac 旧版"
+                }
+              },
+              {
+                "id": "e2",
+                "deviceId": "11111111-1111-4111-8111-111111111111",
+                "updatedAt": 850.5,
+                "deletedAt": null,
+                "payload": {
+                  "createdAt": 750.5,
+                  "date": 9500.5,
+                  "reminderLead": 5,
+                  "title": "Mac 事件"
+                }
+              }
+            ]
+          },
+          "weather.locations": {
+            "records": [
+              {
+                "id": "2038342",
+                "deviceId": "11111111-1111-4111-8111-111111111111",
+                "updatedAt": 800.5,
+                "deletedAt": null,
+                "payload": {
+                  "admin1": "Shanghai",
+                  "country": "China",
+                  "latitude": 31.2304,
+                  "longitude": 121.4737,
+                  "name": "上海",
+                  "timezone": "Asia/Shanghai"
+                }
+              },
+              {
+                "id": "1816670",
+                "deviceId": "11111111-1111-4111-8111-111111111111",
+                "updatedAt": 810.5,
+                "deletedAt": null,
+                "payload": {
+                  "admin1": "Beijing",
+                  "country": "China",
+                  "latitude": 39.9042,
+                  "longitude": 116.4074,
+                  "name": "北京",
+                  "timezone": "Asia/Shanghai"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "nowSeconds": 1100.5,
+      "merged": {
+        "protocol": 2,
+        "deviceId": "22222222-2222-4222-8222-222222222222",
+        "deviceName": "Windows PC",
+        "platform": "windows",
+        "appVersion": "2.0.1",
+        "syncedAt": 1000.5,
+        "datasets": {
+          "calendar.events": {
+            "records": [
+              {
+                "id": "e1",
+                "deviceId": "22222222-2222-4222-8222-222222222222",
+                "updatedAt": 900.5,
+                "deletedAt": null,
+                "payload": {
+                  "createdAt": 800.5,
+                  "date": 9000.5,
+                  "reminderLead": null,
+                  "title": "Windows 新增"
+                }
+              },
+              {
+                "id": "e2",
+                "deviceId": "11111111-1111-4111-8111-111111111111",
+                "updatedAt": 850.5,
+                "deletedAt": null,
+                "payload": {
+                  "createdAt": 750.5,
+                  "date": 9500.5,
+                  "reminderLead": 5,
+                  "title": "Mac 事件"
+                }
+              }
+            ]
+          },
+          "twofactor.accounts": {
+            "records": [
+              {
+                "id": "a1",
+                "deviceId": "22222222-2222-4222-8222-222222222222",
+                "updatedAt": 950.5,
+                "deletedAt": null,
+                "payload": {
+                  "algorithm": "sha1",
+                  "createdAt": 950.5,
+                  "digits": 6,
+                  "issuer": "GitHub",
+                  "name": "dev@example.com",
+                  "period": 30
+                }
+              },
+              {
+                "id": "a2",
+                "deviceId": "22222222-2222-4222-8222-222222222222",
+                "updatedAt": 960.5,
+                "deletedAt": null,
+                "payload": {
+                  "algorithm": "sha256",
+                  "createdAt": 960.5,
+                  "digits": 6,
+                  "issuer": "AWS",
+                  "name": "root",
+                  "period": 30
+                }
+              }
+            ]
+          },
+          "weather.locations": {
+            "records": [
+              {
+                "id": "2038342",
+                "deviceId": "11111111-1111-4111-8111-111111111111",
+                "updatedAt": 800.5,
+                "deletedAt": null,
+                "payload": {
+                  "admin1": "Shanghai",
+                  "country": "China",
+                  "latitude": 31.2304,
+                  "longitude": 121.4737,
+                  "name": "上海",
+                  "timezone": "Asia/Shanghai"
+                }
+              },
+              {
+                "id": "1816670",
+                "deviceId": "11111111-1111-4111-8111-111111111111",
+                "updatedAt": 810.5,
+                "deletedAt": null,
+                "payload": {
+                  "admin1": "Beijing",
+                  "country": "China",
+                  "latitude": 39.9042,
+                  "longitude": 116.4074,
+                  "name": "北京",
+                  "timezone": "Asia/Shanghai"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "mergedCanonicalJson": "{\"appVersion\":\"2.0.1\",\"datasets\":{\"calendar.events\":{\"records\":[{\"deletedAt\":null,\"deviceId\":\"22222222-2222-4222-8222-222222222222\",\"id\":\"e1\",\"payload\":{\"createdAt\":800.5,\"date\":9000.5,\"reminderLead\":null,\"title\":\"Windows 新增\"},\"updatedAt\":900.5},{\"deletedAt\":null,\"deviceId\":\"11111111-1111-4111-8111-111111111111\",\"id\":\"e2\",\"payload\":{\"createdAt\":750.5,\"date\":9500.5,\"reminderLead\":5,\"title\":\"Mac 事件\"},\"updatedAt\":850.5}]},\"twofactor.accounts\":{\"records\":[{\"deletedAt\":null,\"deviceId\":\"22222222-2222-4222-8222-222222222222\",\"id\":\"a1\",\"payload\":{\"algorithm\":\"sha1\",\"createdAt\":950.5,\"digits\":6,\"issuer\":\"GitHub\",\"name\":\"dev@example.com\",\"period\":30},\"updatedAt\":950.5},{\"deletedAt\":null,\"deviceId\":\"22222222-2222-4222-8222-222222222222\",\"id\":\"a2\",\"payload\":{\"algorithm\":\"sha256\",\"createdAt\":960.5,\"digits\":6,\"issuer\":\"AWS\",\"name\":\"root\",\"period\":30},\"updatedAt\":960.5}]},\"weather.locations\":{\"records\":[{\"deletedAt\":null,\"deviceId\":\"11111111-1111-4111-8111-111111111111\",\"id\":\"2038342\",\"payload\":{\"admin1\":\"Shanghai\",\"country\":\"China\",\"latitude\":31.2304,\"longitude\":121.4737,\"name\":\"上海\",\"timezone\":\"Asia/Shanghai\"},\"updatedAt\":800.5},{\"deletedAt\":null,\"deviceId\":\"11111111-1111-4111-8111-111111111111\",\"id\":\"1816670\",\"payload\":{\"admin1\":\"Beijing\",\"country\":\"China\",\"latitude\":39.9042,\"longitude\":116.4074,\"name\":\"北京\",\"timezone\":\"Asia/Shanghai\"},\"updatedAt\":810.5}]}},\"deviceId\":\"22222222-2222-4222-8222-222222222222\",\"deviceName\":\"Windows PC\",\"platform\":\"windows\",\"protocol\":2,\"syncedAt\":1000.5}"
+    },
+    {
+      "name": "tombstone-retention-boundary-and-passthrough-cleanup",
+      "local": {
+        "protocol": 2,
+        "deviceId": "22222222-2222-4222-8222-222222222222",
+        "deviceName": "Windows PC",
+        "platform": "windows",
+        "appVersion": "2.0.1",
+        "syncedAt": 10000000,
+        "datasets": {
+          "calendar.events": {
+            "records": [
+              {
+                "id": "e-keep-boundary",
+                "deviceId": "22222222-2222-4222-8222-222222222222",
+                "updatedAt": 7408000,
+                "deletedAt": 7408000,
+                "payload": {}
+              },
+              {
+                "id": "e-drop-expired",
+                "deviceId": "22222222-2222-4222-8222-222222222222",
+                "updatedAt": 7407999.999,
+                "deletedAt": 7407999.999,
+                "payload": {}
+              },
+              {
+                "id": "e-live-old",
+                "deviceId": "22222222-2222-4222-8222-222222222222",
+                "updatedAt": 100.5,
+                "deletedAt": null,
+                "payload": {
+                  "title": "旧存活记录"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "remote": {
+        "protocol": 2,
+        "deviceId": "11111111-1111-4111-8111-111111111111",
+        "deviceName": "MacBook Pro",
+        "platform": "macos",
+        "appVersion": "2.0.1",
+        "syncedAt": 10000000,
+        "datasets": {
+          "calendar.events": {
+            "records": [
+              {
+                "id": "e-remote-tomb",
+                "deviceId": "11111111-1111-4111-8111-111111111111",
+                "updatedAt": 7408000,
+                "deletedAt": 7408000,
+                "payload": {}
+              },
+              {
+                "id": "e-drop-remote",
+                "deviceId": "11111111-1111-4111-8111-111111111111",
+                "updatedAt": 7407999.999,
+                "deletedAt": 7407999.999,
+                "payload": {}
+              }
+            ]
+          },
+          "twofactor.secrets": {
+            "records": [
+              {
+                "id": "a-old",
+                "deviceId": "11111111-1111-4111-8111-111111111111",
+                "updatedAt": 100,
+                "deletedAt": 100,
+                "payload": {}
+              }
+            ]
+          }
+        }
+      },
+      "nowSeconds": 10000000,
+      "merged": {
+        "protocol": 2,
+        "deviceId": "22222222-2222-4222-8222-222222222222",
+        "deviceName": "Windows PC",
+        "platform": "windows",
+        "appVersion": "2.0.1",
+        "syncedAt": 10000000,
+        "datasets": {
+          "calendar.events": {
+            "records": [
+              {
+                "id": "e-keep-boundary",
+                "deviceId": "22222222-2222-4222-8222-222222222222",
+                "updatedAt": 7408000,
+                "deletedAt": 7408000,
+                "payload": {}
+              },
+              {
+                "id": "e-live-old",
+                "deviceId": "22222222-2222-4222-8222-222222222222",
+                "updatedAt": 100.5,
+                "deletedAt": null,
+                "payload": {
+                  "title": "旧存活记录"
+                }
+              },
+              {
+                "id": "e-remote-tomb",
+                "deviceId": "11111111-1111-4111-8111-111111111111",
+                "updatedAt": 7408000,
+                "deletedAt": 7408000,
+                "payload": {}
+              }
+            ]
+          },
+          "twofactor.secrets": {
+            "records": []
+          }
+        }
+      },
+      "mergedCanonicalJson": "{\"appVersion\":\"2.0.1\",\"datasets\":{\"calendar.events\":{\"records\":[{\"deletedAt\":7408000,\"deviceId\":\"22222222-2222-4222-8222-222222222222\",\"id\":\"e-keep-boundary\",\"payload\":{},\"updatedAt\":7408000},{\"deletedAt\":null,\"deviceId\":\"22222222-2222-4222-8222-222222222222\",\"id\":\"e-live-old\",\"payload\":{\"title\":\"旧存活记录\"},\"updatedAt\":100.5},{\"deletedAt\":7408000,\"deviceId\":\"11111111-1111-4111-8111-111111111111\",\"id\":\"e-remote-tomb\",\"payload\":{},\"updatedAt\":7408000}]},\"twofactor.secrets\":{\"records\":[]}},\"deviceId\":\"22222222-2222-4222-8222-222222222222\",\"deviceName\":\"Windows PC\",\"platform\":\"windows\",\"protocol\":2,\"syncedAt\":10000000}"
+    },
+    {
+      "name": "tie-break-canonical-object-numbers-and-tombstone",
+      "local": {
+        "protocol": 2,
+        "deviceId": "22222222-2222-4222-8222-222222222222",
+        "deviceName": "Windows PC",
+        "platform": "windows",
+        "appVersion": "2.0.1",
+        "syncedAt": 5000.5,
+        "datasets": {
+          "calendar.events": {
+            "records": [
+              {
+                "id": "tie1",
+                "deviceId": "22222222-2222-4222-8222-222222222222",
+                "updatedAt": 5000.5,
+                "deletedAt": null,
+                "payload": {
+                  "a": 10,
+                  "b": 1
+                }
+              },
+              {
+                "id": "tie2",
+                "deviceId": "22222222-2222-4222-8222-222222222222",
+                "updatedAt": 5000.5,
+                "deletedAt": null,
+                "payload": {
+                  "a": 1,
+                  "b": 1
+                }
+              },
+              {
+                "id": "tie3",
+                "deviceId": "22222222-2222-4222-8222-222222222222",
+                "updatedAt": 5000.5,
+                "deletedAt": null,
+                "payload": {
+                  "k": 1
+                }
+              },
+              {
+                "id": "tie4",
+                "deviceId": "22222222-2222-4222-8222-222222222222",
+                "updatedAt": 5000.5,
+                "deletedAt": 5000.5,
+                "payload": {}
+              }
+            ]
+          }
+        }
+      },
+      "remote": {
+        "protocol": 2,
+        "deviceId": "22222222-2222-4222-8222-222222222222",
+        "deviceName": "Windows PC",
+        "platform": "windows",
+        "appVersion": "2.0.1",
+        "syncedAt": 5000.5,
+        "datasets": {
+          "calendar.events": {
+            "records": [
+              {
+                "id": "tie1",
+                "deviceId": "22222222-2222-4222-8222-222222222222",
+                "updatedAt": 5000.5,
+                "deletedAt": null,
+                "payload": {
+                  "a": 9,
+                  "b": 1
+                }
+              },
+              {
+                "id": "tie2",
+                "deviceId": "22222222-2222-4222-8222-222222222222",
+                "updatedAt": 5000.5,
+                "deletedAt": null,
+                "payload": {
+                  "a": 2
+                }
+              },
+              {
+                "id": "tie3",
+                "deviceId": "22222222-2222-4222-8222-222222222222",
+                "updatedAt": 5000.5,
+                "deletedAt": 5000.5,
+                "payload": {}
+              },
+              {
+                "id": "tie4",
+                "deviceId": "22222222-2222-4222-8222-222222222222",
+                "updatedAt": 5000.5,
+                "deletedAt": null,
+                "payload": {
+                  "k": 1
+                }
+              }
+            ]
+          }
+        }
+      },
+      "nowSeconds": 6000.5,
+      "merged": {
+        "protocol": 2,
+        "deviceId": "22222222-2222-4222-8222-222222222222",
+        "deviceName": "Windows PC",
+        "platform": "windows",
+        "appVersion": "2.0.1",
+        "syncedAt": 5000.5,
+        "datasets": {
+          "calendar.events": {
+            "records": [
+              {
+                "id": "tie1",
+                "deviceId": "22222222-2222-4222-8222-222222222222",
+                "updatedAt": 5000.5,
+                "deletedAt": null,
+                "payload": {
+                  "a": 9,
+                  "b": 1
+                }
+              },
+              {
+                "id": "tie2",
+                "deviceId": "22222222-2222-4222-8222-222222222222",
+                "updatedAt": 5000.5,
+                "deletedAt": null,
+                "payload": {
+                  "a": 2
+                }
+              },
+              {
+                "id": "tie3",
+                "deviceId": "22222222-2222-4222-8222-222222222222",
+                "updatedAt": 5000.5,
+                "deletedAt": 5000.5,
+                "payload": {}
+              },
+              {
+                "id": "tie4",
+                "deviceId": "22222222-2222-4222-8222-222222222222",
+                "updatedAt": 5000.5,
+                "deletedAt": 5000.5,
+                "payload": {}
+              }
+            ]
+          }
+        }
+      },
+      "mergedCanonicalJson": "{\"appVersion\":\"2.0.1\",\"datasets\":{\"calendar.events\":{\"records\":[{\"deletedAt\":null,\"deviceId\":\"22222222-2222-4222-8222-222222222222\",\"id\":\"tie1\",\"payload\":{\"a\":9,\"b\":1},\"updatedAt\":5000.5},{\"deletedAt\":null,\"deviceId\":\"22222222-2222-4222-8222-222222222222\",\"id\":\"tie2\",\"payload\":{\"a\":2},\"updatedAt\":5000.5},{\"deletedAt\":5000.5,\"deviceId\":\"22222222-2222-4222-8222-222222222222\",\"id\":\"tie3\",\"payload\":{},\"updatedAt\":5000.5},{\"deletedAt\":5000.5,\"deviceId\":\"22222222-2222-4222-8222-222222222222\",\"id\":\"tie4\",\"payload\":{},\"updatedAt\":5000.5}]}},\"deviceId\":\"22222222-2222-4222-8222-222222222222\",\"deviceName\":\"Windows PC\",\"platform\":\"windows\",\"protocol\":2,\"syncedAt\":5000.5}"
+    },
+    {
+      "name": "unicode-key-order-and-number-canonicalization",
+      "local": {
+        "protocol": 2,
+        "deviceId": "22222222-2222-4222-8222-222222222222",
+        "deviceName": "Windows PC",
+        "platform": "windows",
+        "appVersion": "2.0.1",
+        "syncedAt": 7000.5,
+        "datasets": {
+          "calendar.events": {
+            "records": [
+              {
+                "id": "u1",
+                "deviceId": "22222222-2222-4222-8222-222222222222",
+                "updatedAt": 7000.5,
+                "deletedAt": null,
+                "payload": {
+                  "z": 2,
+                  "é": 1
+                }
+              },
+              {
+                "id": "u2",
+                "deviceId": "22222222-2222-4222-8222-222222222222",
+                "updatedAt": 7000.5,
+                "deletedAt": null,
+                "payload": {
+                  "n": 1
+                }
+              },
+              {
+                "id": "u4",
+                "deviceId": "22222222-2222-4222-8222-222222222222",
+                "updatedAt": 7000.5,
+                "deletedAt": null,
+                "payload": {
+                  "n": 1e-7
+                }
+              }
+            ]
+          }
+        }
+      },
+      "remote": {
+        "protocol": 2,
+        "deviceId": "22222222-2222-4222-8222-222222222222",
+        "deviceName": "Windows PC",
+        "platform": "windows",
+        "appVersion": "2.0.1",
+        "syncedAt": 7000.5,
+        "datasets": {
+          "calendar.events": {
+            "records": [
+              {
+                "id": "u1",
+                "deviceId": "22222222-2222-4222-8222-222222222222",
+                "updatedAt": 7000.5,
+                "deletedAt": null,
+                "payload": {
+                  "z": 2,
+                  "ê": 1
+                }
+              },
+              {
+                "id": "u2",
+                "deviceId": "22222222-2222-4222-8222-222222222222",
+                "updatedAt": 7000.5,
+                "deletedAt": null,
+                "payload": {
+                  "n": 1
+                }
+              },
+              {
+                "id": "u4",
+                "deviceId": "22222222-2222-4222-8222-222222222222",
+                "updatedAt": 7000.5,
+                "deletedAt": null,
+                "payload": {
+                  "n": 0.000001
+                }
+              }
+            ]
+          }
+        }
+      },
+      "nowSeconds": 8000.5,
+      "merged": {
+        "protocol": 2,
+        "deviceId": "22222222-2222-4222-8222-222222222222",
+        "deviceName": "Windows PC",
+        "platform": "windows",
+        "appVersion": "2.0.1",
+        "syncedAt": 7000.5,
+        "datasets": {
+          "calendar.events": {
+            "records": [
+              {
+                "id": "u1",
+                "deviceId": "22222222-2222-4222-8222-222222222222",
+                "updatedAt": 7000.5,
+                "deletedAt": null,
+                "payload": {
+                  "z": 2,
+                  "ê": 1
+                }
+              },
+              {
+                "id": "u2",
+                "deviceId": "22222222-2222-4222-8222-222222222222",
+                "updatedAt": 7000.5,
+                "deletedAt": null,
+                "payload": {
+                  "n": 1
+                }
+              },
+              {
+                "id": "u4",
+                "deviceId": "22222222-2222-4222-8222-222222222222",
+                "updatedAt": 7000.5,
+                "deletedAt": null,
+                "payload": {
+                  "n": 1e-7
+                }
+              }
+            ]
+          }
+        }
+      },
+      "mergedCanonicalJson": "{\"appVersion\":\"2.0.1\",\"datasets\":{\"calendar.events\":{\"records\":[{\"deletedAt\":null,\"deviceId\":\"22222222-2222-4222-8222-222222222222\",\"id\":\"u1\",\"payload\":{\"z\":2,\"ê\":1},\"updatedAt\":7000.5},{\"deletedAt\":null,\"deviceId\":\"22222222-2222-4222-8222-222222222222\",\"id\":\"u2\",\"payload\":{\"n\":1},\"updatedAt\":7000.5},{\"deletedAt\":null,\"deviceId\":\"22222222-2222-4222-8222-222222222222\",\"id\":\"u4\",\"payload\":{\"n\":1e-7},\"updatedAt\":7000.5}]}},\"deviceId\":\"22222222-2222-4222-8222-222222222222\",\"deviceName\":\"Windows PC\",\"platform\":\"windows\",\"protocol\":2,\"syncedAt\":7000.5}"
+    }
+  ],
+  "unsupportedProtocols": [
+    1,
+    3
+  ]
+}

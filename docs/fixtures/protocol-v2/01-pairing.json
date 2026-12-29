@@ -1,0 +1,111 @@
+{
+  "name": "pairing-v2",
+  "inviter": {
+    "deviceId": "11111111-1111-4111-8111-111111111111",
+    "deviceName": "MacBook Pro",
+    "platform": "macos"
+  },
+  "joiner": {
+    "deviceId": "22222222-2222-4222-8222-222222222222",
+    "deviceName": "Windows PC",
+    "platform": "windows"
+  },
+  "secretBase64Url": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+  "secretHex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+  "invite": {
+    "host": "192.168.1.5",
+    "port": 47821,
+    "uri": "luma://pair?v=2&inviter=11111111-1111-4111-8111-111111111111&host=192.168.1.5&port=47821&key=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+    "manualText": "luma-pair-v2\ninviter=11111111-1111-4111-8111-111111111111\nhost=192.168.1.5\nport=47821\nkey=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+  },
+  "nonceBase64Url": "ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8",
+  "nonceHex": "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f",
+  "proofTranscript": "luma-v2/pair-proof\nprotocol=2\ninviter=11111111-1111-4111-8111-111111111111\njoiner=22222222-2222-4222-8222-222222222222\njoinerName=Windows PC\njoinerPlatform=windows\nnonce=ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8",
+  "proofTranscriptHex": "6c756d612d76322f706169722d70726f6f660a70726f746f636f6c3d320a696e76697465723d31313131313131312d313131312d343131312d383131312d3131313131313131313131310a6a6f696e65723d32323232323232322d323232322d343232322d383232322d3232323232323232323232320a6a6f696e65724e616d653d57696e646f77732050430a6a6f696e6572506c6174666f726d3d77696e646f77730a6e6f6e63653d494345694979516c4a69636f4b536f724c4330754c7a41784d6a4d304e5459334f446b364f7a7739506a38",
+  "proofBase64Url": "49_pDeJhDcQ1oFNvmDW_7cUPsKIjN69EfGaEjXa_MPE",
+  "proofHex": "e3dfe90de2610dc435a0536f9835bfedc50fb0a22337af447c66848d76bf30f1",
+  "request": {
+    "protocol": 2,
+    "inviterDeviceId": "11111111-1111-4111-8111-111111111111",
+    "joinerDeviceId": "22222222-2222-4222-8222-222222222222",
+    "joinerDeviceName": "Windows PC",
+    "joinerPlatform": "windows",
+    "nonce": "ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8",
+    "proof": "49_pDeJhDcQ1oFNvmDW_7cUPsKIjN69EfGaEjXa_MPE"
+  },
+  "requestJson": "{\"protocol\":2,\"inviterDeviceId\":\"11111111-1111-4111-8111-111111111111\",\"joinerDeviceId\":\"22222222-2222-4222-8222-222222222222\",\"joinerDeviceName\":\"Windows PC\",\"joinerPlatform\":\"windows\",\"nonce\":\"ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8\",\"proof\":\"49_pDeJhDcQ1oFNvmDW_7cUPsKIjN69EfGaEjXa_MPE\"}",
+  "authTranscript": "luma-v2/pair-auth\nprotocol=2\ninviter=11111111-1111-4111-8111-111111111111\ninviterName=MacBook Pro\ninviterPlatform=macos\njoiner=22222222-2222-4222-8222-222222222222\nnonce=ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8\nproof=49_pDeJhDcQ1oFNvmDW_7cUPsKIjN69EfGaEjXa_MPE",
+  "authTranscriptHex": "6c756d612d76322f706169722d617574680a70726f746f636f6c3d320a696e76697465723d31313131313131312d313131312d343131312d383131312d3131313131313131313131310a696e76697465724e616d653d4d6163426f6f6b2050726f0a696e7669746572506c6174666f726d3d6d61636f730a6a6f696e65723d32323232323232322d323232322d343232322d383232322d3232323232323232323232320a6e6f6e63653d494345694979516c4a69636f4b536f724c4330754c7a41784d6a4d304e5459334f446b364f7a7739506a380a70726f6f663d34395f7044654a68446351316f464e766d44575f37635550734b496a4e363945664761456a58615f4d5045",
+  "authBase64Url": "wwyjZcN10umC5Rmd8AqVWH2dydcDCalIKsI2Ey-VmNE",
+  "authHex": "c30ca365c375d2e982e5199df00a95587d9dc9d70309a9482ac236132f9598d1",
+  "response": {
+    "protocol": 2,
+    "inviterDeviceId": "11111111-1111-4111-8111-111111111111",
+    "inviterDeviceName": "MacBook Pro",
+    "inviterPlatform": "macos",
+    "joinerDeviceId": "22222222-2222-4222-8222-222222222222",
+    "nonce": "ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8",
+    "auth": "wwyjZcN10umC5Rmd8AqVWH2dydcDCalIKsI2Ey-VmNE"
+  },
+  "responseJson": "{\"protocol\":2,\"inviterDeviceId\":\"11111111-1111-4111-8111-111111111111\",\"inviterDeviceName\":\"MacBook Pro\",\"inviterPlatform\":\"macos\",\"joinerDeviceId\":\"22222222-2222-4222-8222-222222222222\",\"nonce\":\"ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8\",\"auth\":\"wwyjZcN10umC5Rmd8AqVWH2dydcDCalIKsI2Ey-VmNE\"}",
+  "session": {
+    "createdAt": 1000000,
+    "acceptedAt": 1000060
+  },
+  "rejectedInvites": [
+    {
+      "label": "v1-uri",
+      "text": "luma://pair?v=1&inviter=11111111-1111-4111-8111-111111111111&host=192.168.1.5&port=47821&key=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+      "error": "unsupported_protocol"
+    },
+    {
+      "label": "missing-key",
+      "text": "luma://pair?v=2&inviter=11111111-1111-4111-8111-111111111111&host=192.168.1.5&port=47821",
+      "error": "bad_request"
+    },
+    {
+      "label": "unknown-param",
+      "text": "luma://pair?v=2&inviter=11111111-1111-4111-8111-111111111111&host=192.168.1.5&port=47821&key=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8&extra=1",
+      "error": "bad_request"
+    },
+    {
+      "label": "short-key",
+      "text": "luma://pair?v=2&inviter=11111111-1111-4111-8111-111111111111&host=192.168.1.5&port=47821&key=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHg",
+      "error": "bad_request"
+    },
+    {
+      "label": "port-zero",
+      "text": "luma://pair?v=2&inviter=11111111-1111-4111-8111-111111111111&host=192.168.1.5&port=0&key=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+      "error": "bad_request"
+    },
+    {
+      "label": "port-leading-zero",
+      "text": "luma://pair?v=2&inviter=11111111-1111-4111-8111-111111111111&host=192.168.1.5&port=047821&key=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+      "error": "bad_request"
+    },
+    {
+      "label": "port-plus-sign",
+      "text": "luma://pair?v=2&inviter=11111111-1111-4111-8111-111111111111&host=192.168.1.5&port=%2B47821&key=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+      "error": "bad_request"
+    },
+    {
+      "label": "port-leading-zero-manual",
+      "text": "luma-pair-v2\ninviter=11111111-1111-4111-8111-111111111111\nhost=192.168.1.5\nport=047821\nkey=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+      "error": "bad_request"
+    },
+    {
+      "label": "manual-unknown-line",
+      "text": "luma-pair-v2\ninviter=11111111-1111-4111-8111-111111111111\nhost=192.168.1.5\nport=47821\nkey=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8\nextra=1",
+      "error": "bad_request"
+    },
+    {
+      "label": "manual-wrong-header",
+      "text": "luma-pair-v1\ninviter=11111111-1111-4111-8111-111111111111\nhost=192.168.1.5\nport=47821\nkey=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+      "error": "bad_request"
+    }
+  ],
+  "tampered": {
+    "badProof": "4t_pDeJhDcQ1oFNvmDW_7cUPsKIjN69EfGaEjXa_MPE",
+    "badAuth": "wgyjZcN10umC5Rmd8AqVWH2dydcDCalIKsI2Ey-VmNE"
+  }
+}

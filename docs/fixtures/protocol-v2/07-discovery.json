@@ -1,0 +1,397 @@
+{
+  "name": "discovery-v2",
+  "serviceType": "_luma2._tcp",
+  "serviceTypeDns": "_luma2._tcp.",
+  "txt": [
+    {
+      "deviceId": "22222222-2222-4222-8222-222222222222",
+      "platform": "windows",
+      "role": "desktop",
+      "instanceName": "Luma-22222222",
+      "pairs": [
+        "txtvers=2",
+        "proto=2",
+        "id=22222222-2222-4222-8222-222222222222",
+        "role=desktop"
+      ],
+      "wireHex": "09747874766572733d320770726f746f3d322769643d32323232323232322d323232322d343232322d383232322d3232323232323232323232320c726f6c653d6465736b746f70"
+    },
+    {
+      "deviceId": "33333333-3333-4333-8333-333333333333",
+      "platform": "android",
+      "role": "mobile",
+      "instanceName": "Luma-33333333",
+      "pairs": [
+        "txtvers=2",
+        "proto=2",
+        "id=33333333-3333-4333-8333-333333333333",
+        "role=mobile"
+      ],
+      "wireHex": "09747874766572733d320770726f746f3d322769643d33333333333333332d333333332d343333332d383333332d3333333333333333333333330b726f6c653d6d6f62696c65"
+    }
+  ],
+  "matchCases": [
+    {
+      "label": "matching-v2",
+      "pairs": [
+        "txtvers=2",
+        "proto=2",
+        "id=22222222-2222-4222-8222-222222222222",
+        "role=desktop"
+      ],
+      "peerDeviceId": "22222222-2222-4222-8222-222222222222",
+      "matches": true
+    },
+    {
+      "label": "v1-proto-rejected",
+      "pairs": [
+        "txtvers=1",
+        "proto=1",
+        "id=22222222-2222-4222-8222-222222222222",
+        "role=desktop"
+      ],
+      "peerDeviceId": "22222222-2222-4222-8222-222222222222",
+      "matches": false
+    },
+    {
+      "label": "missing-txtvers-and-unknown-role-ignored",
+      "pairs": [
+        "proto=2",
+        "id=22222222-2222-4222-8222-222222222222",
+        "role=spaceship"
+      ],
+      "peerDeviceId": "22222222-2222-4222-8222-222222222222",
+      "matches": true
+    },
+    {
+      "label": "id-mismatch",
+      "pairs": [
+        "txtvers=2",
+        "proto=2",
+        "id=11111111-1111-4111-8111-111111111111",
+        "role=desktop"
+      ],
+      "peerDeviceId": "22222222-2222-4222-8222-222222222222",
+      "matches": false
+    },
+    {
+      "label": "id-uppercase-mismatch",
+      "pairs": [
+        "txtvers=2",
+        "proto=2",
+        "id=BBBBBBBB-BBBB-4BBB-8BBB-BBBBBBBBBBBB",
+        "role=desktop"
+      ],
+      "peerDeviceId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "matches": false
+    },
+    {
+      "label": "unknown-key-ignored",
+      "pairs": [
+        "txtvers=2",
+        "proto=2",
+        "id=22222222-2222-4222-8222-222222222222",
+        "role=desktop",
+        "futureKey=futureValue"
+      ],
+      "peerDeviceId": "22222222-2222-4222-8222-222222222222",
+      "matches": true
+    }
+  ],
+  "lanAddresses": [
+    {
+      "ip": "192.168.1.5",
+      "allowed": true
+    },
+    {
+      "ip": "10.1.2.3",
+      "allowed": true
+    },
+    {
+      "ip": "172.16.0.1",
+      "allowed": true
+    },
+    {
+      "ip": "172.31.255.254",
+      "allowed": true
+    },
+    {
+      "ip": "172.32.0.1",
+      "allowed": false
+    },
+    {
+      "ip": "100.64.0.1",
+      "allowed": true
+    },
+    {
+      "ip": "100.127.255.254",
+      "allowed": true
+    },
+    {
+      "ip": "100.128.0.1",
+      "allowed": false
+    },
+    {
+      "ip": "169.254.1.1",
+      "allowed": true
+    },
+    {
+      "ip": "192.169.1.1",
+      "allowed": false
+    },
+    {
+      "ip": "127.0.0.1",
+      "allowed": false
+    },
+    {
+      "ip": "8.8.8.8",
+      "allowed": false
+    },
+    {
+      "ip": "0.0.0.0",
+      "allowed": false
+    },
+    {
+      "ip": "224.0.0.1",
+      "allowed": false
+    },
+    {
+      "ip": "fd00::1",
+      "allowed": true
+    },
+    {
+      "ip": "fcff::1",
+      "allowed": true
+    },
+    {
+      "ip": "fe80::1",
+      "allowed": true
+    },
+    {
+      "ip": "2001:db8::1",
+      "allowed": false
+    },
+    {
+      "ip": "::1",
+      "allowed": false
+    },
+    {
+      "ip": "::",
+      "allowed": false
+    },
+    {
+      "ip": "ff02::1",
+      "allowed": false
+    },
+    {
+      "ip": "::ffff:192.168.1.5",
+      "allowed": true
+    },
+    {
+      "ip": "::ffff:8.8.8.8",
+      "allowed": false
+    },
+    {
+      "ip": "::ffff:127.0.0.1",
+      "allowed": false
+    }
+  ],
+  "candidateSelection": [
+    {
+      "name": "dedupe-and-cap",
+      "discovered": [
+        {
+          "host": "192.168.1.5",
+          "port": 47821
+        },
+        {
+          "host": "192.168.1.5",
+          "port": 47821
+        },
+        {
+          "host": "192.168.1.20",
+          "port": 50000
+        },
+        {
+          "host": "192.168.1.99",
+          "port": 47821
+        }
+      ],
+      "lastKnown": {
+        "host": "192.168.1.20",
+        "port": 50000
+      },
+      "seed": {
+        "host": "10.0.0.2",
+        "port": 47821
+      },
+      "expected": [
+        {
+          "host": "192.168.1.5",
+          "port": 47821
+        },
+        {
+          "host": "192.168.1.20",
+          "port": 50000
+        },
+        {
+          "host": "10.0.0.2",
+          "port": 47821
+        }
+      ]
+    },
+    {
+      "name": "drop-non-lan-and-skip-seed",
+      "discovered": [
+        {
+          "host": "8.8.8.8",
+          "port": 47821
+        },
+        {
+          "host": "127.0.0.1",
+          "port": 47821
+        },
+        {
+          "host": "169.254.1.2",
+          "port": 47821
+        },
+        {
+          "host": "fd00::1",
+          "port": 47821
+        },
+        {
+          "host": "fe80::1",
+          "port": 47821
+        }
+      ],
+      "lastKnown": {
+        "host": "10.0.0.9",
+        "port": 1
+      },
+      "seed": {
+        "host": "localhost",
+        "port": 47821
+      },
+      "expected": [
+        {
+          "host": "169.254.1.2",
+          "port": 47821
+        },
+        {
+          "host": "fd00::1",
+          "port": 47821
+        },
+        {
+          "host": "10.0.0.9",
+          "port": 1
+        }
+      ]
+    },
+    {
+      "name": "loopback-seed-rejected",
+      "discovered": [],
+      "lastKnown": {
+        "host": "192.168.1.20",
+        "port": 50000
+      },
+      "seed": {
+        "host": "127.0.0.1",
+        "port": 47821
+      },
+      "expected": [
+        {
+          "host": "192.168.1.20",
+          "port": 50000
+        }
+      ]
+    },
+    {
+      "name": "normalize-ipv4-mapped-and-ipv6",
+      "discovered": [
+        {
+          "host": "::ffff:192.168.1.7",
+          "port": 47821
+        },
+        {
+          "host": "192.168.1.7",
+          "port": 47821
+        },
+        {
+          "host": "FD00:0:0::1",
+          "port": 47821
+        }
+      ],
+      "lastKnown": null,
+      "seed": null,
+      "expected": [
+        {
+          "host": "192.168.1.7",
+          "port": 47821
+        },
+        {
+          "host": "fd00::1",
+          "port": 47821
+        }
+      ]
+    }
+  ],
+  "prioritySort": {
+    "endpoints": [
+      {
+        "host": "fe80::1",
+        "port": 1
+      },
+      {
+        "host": "169.254.1.2",
+        "port": 2
+      },
+      {
+        "host": "fd00::1",
+        "port": 3
+      },
+      {
+        "host": "192.168.1.5",
+        "port": 4
+      },
+      {
+        "host": "10.0.0.2",
+        "port": 5
+      },
+      {
+        "host": "macbook.local",
+        "port": 6
+      }
+    ],
+    "expectedOrder": [
+      {
+        "host": "192.168.1.5",
+        "port": 4
+      },
+      {
+        "host": "10.0.0.2",
+        "port": 5
+      },
+      {
+        "host": "fd00::1",
+        "port": 3
+      },
+      {
+        "host": "169.254.1.2",
+        "port": 2
+      },
+      {
+        "host": "fe80::1",
+        "port": 1
+      },
+      {
+        "host": "macbook.local",
+        "port": 6
+      }
+    ]
+  },
+  "invalidTxtWire": [
+    "05",
+    "01ff",
+    "036162"
+  ]
+}

@@ -1,0 +1,22 @@
+[package]
+name = "luma-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "luma"
+path = "src/main.rs"
+
+[dependencies]
+luma-core = { path = "../luma-core" }
+luma-sync = { path = "../luma-sync" }
+luma-platform-windows = { path = "../luma-platform-windows" }
+cpui.workspace = true
+cpui-desktop.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+chrono.workspace = true
+uuid.workspace = true
+base64.workspace = true
+image = { version = "0.25", default-features = false, features = ["png"] }

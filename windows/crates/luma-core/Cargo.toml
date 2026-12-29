@@ -1,0 +1,20 @@
+[package]
+name = "luma-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+chrono.workspace = true
+uuid.workspace = true
+base64.workspace = true
+
+# 纯 Rust 原语：HMAC + SHA-1/256/512、MD5、系统安全随机、中文拼音。
+hmac = "0.12"
+sha1 = "0.10"
+sha2 = "0.10"
+md-5 = "0.10"
+getrandom = "0.3"
+pinyin = { version = "0.10", default-features = false, features = ["plain"] }

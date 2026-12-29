@@ -1,0 +1,39 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/luma-core",
+    "crates/luma-sync",
+    "crates/luma-platform-windows",
+    "crates/luma-app",
+]
+default-members = ["crates/luma-app"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+
+[workspace.dependencies]
+cpui = "=0.4.3"
+cpui-desktop = "=0.4.3"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std", "serde"] }
+uuid = { version = "1", features = ["v4", "serde"] }
+base64 = "0.22"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true
+
+[profile.dev]
+debug = 1
+# CPUI 是 CPU 软件渲染器：默认 opt-level=0 的 debug 构建在 Retina 分辨率下
+# 一次整窗重绘约 170ms（5-6fps），交互会明显卡顿。保留调试信息，但让应用
+# 轻度优化、渲染/字体等依赖完全优化，这样 `cargo run -p luma-app -- --demo`
+# 也能保持接近 release 的帧率。首次构建会重新编译依赖，之后增量构建仍然很快。
+opt-level = 2
+
+[profile.dev.package."*"]
+opt-level = 3

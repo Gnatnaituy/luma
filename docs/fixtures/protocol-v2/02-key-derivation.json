@@ -1,0 +1,51 @@
+{
+  "name": "key-derivation-v2",
+  "secretBase64Url": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+  "secretHex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+  "cases": [
+    {
+      "label": "inviter-device-lower",
+      "deviceA": "11111111-1111-4111-8111-111111111111",
+      "deviceB": "22222222-2222-4222-8222-222222222222",
+      "lowDeviceId": "11111111-1111-4111-8111-111111111111",
+      "highDeviceId": "22222222-2222-4222-8222-222222222222",
+      "linkSalt": "luma-pair-v2:11111111-1111-4111-8111-111111111111:22222222-2222-4222-8222-222222222222",
+      "pairKeyHex": "e80e7c915c7d27b7738138fff0f23c7aafce29625d2840ec6b5ec744ff3c1b01",
+      "pairKeyBase64Url": "6A58kVx9J7dzgTj_8PI8eq_OKWJdKEDsa17HRP88GwE",
+      "authLowToHighHex": "4a3bb9f6a12e67b4527239472041ecc8bde21da2682ff3b83021d8bcd4fc2ca3",
+      "authLowToHighBase64Url": "Sju59qEuZ7RScjlHIEHsyL3iHaJoL_O4MCHYvNT8LKM",
+      "authHighToLowHex": "8034b47e37621b99bd428b9e595081ee9515c7b80435b881e467c03804f5978f",
+      "authHighToLowBase64Url": "gDS0fjdiG5m9QoueWVCB7pUVx7gENbiB5GfAOAT1l48",
+      "aeadLowToHighHex": "24494c419f0fd43bb84b318a75b36a89b9045889999a1bc13e951567f9632c7c",
+      "aeadLowToHighBase64Url": "JElMQZ8P1Du4SzGKdbNqibkEWImZmhvBPpUVZ_ljLHw",
+      "aeadHighToLowHex": "cfea7e9d8384483b9c5b53f428818a9c9a450bd3eaaa9294a2e2218265cb41f0",
+      "aeadHighToLowBase64Url": "z-p-nYOESDucW1P0KIGKnJpFC9PqqpKUouIhgmXLQfA",
+      "authorizationHeaders": {
+        "lowToHigh": "Luma2 Sju59qEuZ7RScjlHIEHsyL3iHaJoL_O4MCHYvNT8LKM",
+        "highToLow": "Luma2 gDS0fjdiG5m9QoueWVCB7pUVx7gENbiB5GfAOAT1l48"
+      }
+    },
+    {
+      "label": "inviter-device-higher",
+      "deviceA": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "deviceB": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "lowDeviceId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "highDeviceId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "linkSalt": "luma-pair-v2:aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa:bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "pairKeyHex": "63692150617a1d27c7a1bc220fac7301c098da046aa45ffdc6a4b57dfd972abe",
+      "pairKeyBase64Url": "Y2khUGF6HSfHobwiD6xzAcCY2gRqpF_9xqS1ff2XKr4",
+      "authLowToHighHex": "67ab927ef2990868b5387b5a0a944afbc8eb97213668a4ff9f700f08d77f00b2",
+      "authLowToHighBase64Url": "Z6uSfvKZCGi1OHtaCpRK-8jrlyE2aKT_n3APCNd_ALI",
+      "authHighToLowHex": "5cdc9d556fd644e670855e68c1f7828ab03a1e9741a4ac27a57f1575ab1e2a54",
+      "authHighToLowBase64Url": "XNydVW_WROZwhV5owfeCirA6HpdBpKwnpX8VdaseKlQ",
+      "aeadLowToHighHex": "370bf14207450a8faf97d287ee2c2feea9805787070f75e32d3d8e9fb8ee59df",
+      "aeadLowToHighBase64Url": "NwvxQgdFCo-vl9KH7iwv7qmAV4cHD3XjLT2On7juWd8",
+      "aeadHighToLowHex": "d7979b09584e5273cd61be7c6db27e45566abed357d9e24585fd87c19e3e3a3d",
+      "aeadHighToLowBase64Url": "15ebCVhOUnPNYb58bbJ-RVZqvtNX2eJFhf2HwZ4-Oj0",
+      "authorizationHeaders": {
+        "lowToHigh": "Luma2 Z6uSfvKZCGi1OHtaCpRK-8jrlyE2aKT_n3APCNd_ALI",
+        "highToLow": "Luma2 XNydVW_WROZwhV5owfeCirA6HpdBpKwnpX8VdaseKlQ"
+      }
+    }
+  ]
+}

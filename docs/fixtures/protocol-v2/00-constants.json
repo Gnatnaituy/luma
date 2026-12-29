@@ -1,0 +1,171 @@
+{
+  "name": "protocol-v2-constants",
+  "protocolVersion": 2,
+  "pairInviteVersion": 2,
+  "uriPrefix": "luma://pair?",
+  "manualHeader": "luma-pair-v2",
+  "serviceType": "_luma2._tcp",
+  "serviceTypeDns": "_luma2._tcp.",
+  "txtSchemaVersion": 2,
+  "txtProtocolVersion": 2,
+  "txtKeys": [
+    "txtvers",
+    "proto",
+    "id",
+    "role"
+  ],
+  "txtRoles": [
+    "desktop",
+    "mobile"
+  ],
+  "routes": {
+    "pair": "/v2/pair",
+    "sync": "/v2/sync",
+    "transferAnnounce": "/v2/transfer/announce",
+    "transferChunk": "/v2/transfer/chunk",
+    "transferFinish": "/v2/transfer/finish"
+  },
+  "methods": {
+    "all": "POST"
+  },
+  "authorizationScheme": "Luma2",
+  "aad": {
+    "domain": "luma-v2",
+    "layout": "luma-v2\\nPOST\\n<request-target>\\n<direction>\\n<request|response>",
+    "directions": {
+      "lowToHigh": "low-to-high",
+      "highToLow": "high-to-low"
+    },
+    "messageKinds": {
+      "request": "request",
+      "response": "response"
+    }
+  },
+  "hkdf": {
+    "hash": "SHA-256",
+    "saltPrefix": "luma-pair-v2",
+    "saltFormat": "luma-pair-v2:<lowDeviceId>:<highDeviceId>",
+    "pairKeyInfo": "luma-v2/pair-key",
+    "authLowToHighInfo": "luma-v2/auth/low-to-high",
+    "authHighToLowInfo": "luma-v2/auth/high-to-low",
+    "aeadLowToHighInfo": "luma-v2/aead/low-to-high",
+    "aeadHighToLowInfo": "luma-v2/aead/high-to-low",
+    "outputBytes": 32
+  },
+  "pairing": {
+    "protocol": 2,
+    "inviteSecretBytes": 32,
+    "nonceBytes": 32,
+    "sessionTtlSeconds": 600,
+    "maxFailedAttempts": 5,
+    "failureWindowSeconds": 60,
+    "proofTranscriptHeader": "luma-v2/pair-proof",
+    "authTranscriptHeader": "luma-v2/pair-auth"
+  },
+  "aead": {
+    "algorithm": "AES-256-GCM",
+    "keyBytes": 32,
+    "nonceBytes": 12,
+    "tagBytes": 16
+  },
+  "limits": {
+    "maxRequestTargetBytes": 2048,
+    "maxAuthorizationHeaderBytes": 128,
+    "maxPairBodyBytes": 8192,
+    "maxSyncPlaintextBytes": 4194304,
+    "maxTransferControlPlaintextBytes": 8192
+  },
+  "sync": {
+    "protocol": 2,
+    "tombstoneRetentionSeconds": 2592000,
+    "canonicalJson": "LCJ2"
+  },
+  "transfer": {
+    "maxBytes": 4294967296,
+    "maxChunkBytes": 1048576,
+    "maxNameCodePoints": 180,
+    "maxAnnounceNameBytes": 1024,
+    "maxMimeBytes": 255,
+    "temporaryPrefix": ".tmp-",
+    "staleTemporaryRetentionSeconds": 86400,
+    "windowsMaxPathUtf16Units": 260,
+    "kinds": [
+      "file",
+      "text"
+    ],
+    "rejectReasons": [
+      "receiving_disabled",
+      "size_out_of_range",
+      "not_enough_space",
+      "cannot_create_temp"
+    ]
+  },
+  "errors": [
+    {
+      "code": "bad_request",
+      "status": 400
+    },
+    {
+      "code": "bad_envelope",
+      "status": 400
+    },
+    {
+      "code": "decrypt_failed",
+      "status": 400
+    },
+    {
+      "code": "malformed_announce",
+      "status": 400
+    },
+    {
+      "code": "unknown_session",
+      "status": 400
+    },
+    {
+      "code": "bad_chunk",
+      "status": 400
+    },
+    {
+      "code": "unauthorized",
+      "status": 401
+    },
+    {
+      "code": "pairing_rejected",
+      "status": 403
+    },
+    {
+      "code": "not_found",
+      "status": 404
+    },
+    {
+      "code": "method_not_allowed",
+      "status": 405
+    },
+    {
+      "code": "checksum_mismatch",
+      "status": 410
+    },
+    {
+      "code": "payload_too_large",
+      "status": 413
+    },
+    {
+      "code": "unsupported_protocol",
+      "status": 426
+    },
+    {
+      "code": "internal_error",
+      "status": 500
+    }
+  ],
+  "goldenFiles": [
+    "00-constants.json",
+    "01-pairing.json",
+    "02-key-derivation.json",
+    "03-aead.json",
+    "04-authorization.json",
+    "05-sync-envelope.json",
+    "06-transfer.json",
+    "07-discovery.json"
+  ]
+}

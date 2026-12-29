@@ -1,0 +1,690 @@
+{
+  "name": "transfer-v2",
+  "messages": {
+    "announce": {
+      "id": "44444444-4444-4444-8444-444444444444",
+      "kind": "file",
+      "name": "报告 v2:final?.pdf",
+      "size": 12,
+      "mime": "application/pdf",
+      "sha256": "a948904f2f0f479b8f8197694b30184b0d2ed1c1cd2a1ec0fb85d299a192a447"
+    },
+    "announceJson": "{\"id\":\"44444444-4444-4444-8444-444444444444\",\"kind\":\"file\",\"name\":\"报告 v2:final?.pdf\",\"size\":12,\"mime\":\"application/pdf\",\"sha256\":\"a948904f2f0f479b8f8197694b30184b0d2ed1c1cd2a1ec0fb85d299a192a447\"}",
+    "acceptedResponse": {
+      "accepted": true
+    },
+    "acceptedResponseJson": "{\"accepted\":true}",
+    "rejectedResponse": {
+      "accepted": false,
+      "reason": "receiving_disabled"
+    },
+    "rejectedResponseJson": "{\"accepted\":false,\"reason\":\"receiving_disabled\"}",
+    "chunkOkResponse": {
+      "ok": true
+    },
+    "chunkOkResponseJson": "{\"ok\":true}",
+    "finishRequest": {},
+    "finishRequestJson": "{}",
+    "finishResponse": {
+      "ok": true,
+      "path": "C:\\Users\\luma\\Downloads\\Luma\\hello.txt"
+    },
+    "finishResponseJson": "{\"ok\":true,\"path\":\"C:\\\\Users\\\\luma\\\\Downloads\\\\Luma\\\\hello.txt\"}"
+  },
+  "routing": [
+    {
+      "sid": "44444444-4444-4444-8444-444444444444",
+      "seq": 0,
+      "chunkTarget": "/v2/transfer/chunk?sid=44444444-4444-4444-8444-444444444444&seq=0"
+    },
+    {
+      "sid": "44444444-4444-4444-8444-444444444444",
+      "seq": 3,
+      "chunkTarget": "/v2/transfer/chunk?sid=44444444-4444-4444-8444-444444444444&seq=3"
+    },
+    {
+      "sid": "44444444-4444-4444-8444-444444444444",
+      "finishTarget": "/v2/transfer/finish?sid=44444444-4444-4444-8444-444444444444"
+    }
+  ],
+  "sha256": [
+    {
+      "utf8": "",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "utf8": "abc",
+      "sha256": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+    },
+    {
+      "utf8": "hello",
+      "sha256": "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
+    },
+    {
+      "utf8": "hello world\n",
+      "sha256": "a948904f2f0f479b8f8197694b30184b0d2ed1c1cd2a1ec0fb85d299a192a447"
+    },
+    {
+      "hex": "0001020304050607fffe",
+      "sha256": "a4dadb19c5a4fd171e9000fbdb8c377b2e957e2df3306d6830fb089563dc7d3d"
+    }
+  ],
+  "scenarios": [
+    {
+      "name": "file-success-with-idempotent-announce-and-extra-chunk",
+      "steps": [
+        {
+          "op": "announce",
+          "metadata": {
+            "id": "44444444-4444-4444-8444-444444444444",
+            "kind": "file",
+            "name": "report.txt",
+            "size": 11,
+            "mime": "text/plain",
+            "sha256": "b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9"
+          },
+          "policy": {
+            "receivingEnabled": true,
+            "availableBytes": null,
+            "canCreateTemporary": true
+          },
+          "expect": {
+            "accepted": true
+          }
+        },
+        {
+          "op": "chunk",
+          "sid": "44444444-4444-4444-8444-444444444444",
+          "seq": 0,
+          "dataUtf8": "hello ",
+          "expect": "ok"
+        },
+        {
+          "op": "announce",
+          "metadata": {
+            "id": "44444444-4444-4444-8444-444444444444",
+            "kind": "file",
+            "name": "report.txt",
+            "size": 11,
+            "mime": "text/plain",
+            "sha256": "b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9"
+          },
+          "policy": {
+            "receivingEnabled": true,
+            "availableBytes": null,
+            "canCreateTemporary": true
+          },
+          "expect": {
+            "accepted": true
+          }
+        },
+        {
+          "op": "chunk",
+          "sid": "44444444-4444-4444-8444-444444444444",
+          "seq": 1,
+          "dataUtf8": "world",
+          "expect": "ok"
+        },
+        {
+          "op": "chunk",
+          "sid": "44444444-4444-4444-8444-444444444444",
+          "seq": 99,
+          "dataUtf8": "ignored",
+          "expect": "ok"
+        },
+        {
+          "op": "finish",
+          "sid": "44444444-4444-4444-8444-444444444444",
+          "expect": {
+            "status": "completed",
+            "destinationName": "report.txt"
+          }
+        },
+        {
+          "op": "finish",
+          "sid": "44444444-4444-4444-8444-444444444444",
+          "expect": "unknown_session"
+        }
+      ]
+    },
+    {
+      "name": "out-of-order-chunk-aborts-then-reannounce-succeeds",
+      "steps": [
+        {
+          "op": "announce",
+          "metadata": {
+            "id": "b0000000-0000-4000-8000-000000000002",
+            "kind": "text",
+            "name": "NOTE",
+            "size": 5,
+            "mime": "text/plain",
+            "sha256": "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
+          },
+          "policy": {
+            "receivingEnabled": true,
+            "availableBytes": null,
+            "canCreateTemporary": true
+          },
+          "expect": {
+            "accepted": true
+          }
+        },
+        {
+          "op": "chunk",
+          "sid": "b0000000-0000-4000-8000-000000000002",
+          "seq": 1,
+          "dataUtf8": "hello",
+          "expect": "bad_chunk"
+        },
+        {
+          "op": "finish",
+          "sid": "b0000000-0000-4000-8000-000000000002",
+          "expect": "unknown_session"
+        },
+        {
+          "op": "announce",
+          "metadata": {
+            "id": "b0000000-0000-4000-8000-000000000002",
+            "kind": "text",
+            "name": "NOTE",
+            "size": 5,
+            "mime": "text/plain",
+            "sha256": "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
+          },
+          "policy": {
+            "receivingEnabled": true,
+            "availableBytes": null,
+            "canCreateTemporary": true
+          },
+          "expect": {
+            "accepted": true
+          }
+        },
+        {
+          "op": "chunk",
+          "sid": "b0000000-0000-4000-8000-000000000002",
+          "seq": 0,
+          "dataUtf8": "hello",
+          "expect": "ok"
+        },
+        {
+          "op": "finish",
+          "sid": "b0000000-0000-4000-8000-000000000002",
+          "expect": {
+            "status": "completed",
+            "destinationName": "NOTE.txt"
+          }
+        }
+      ]
+    },
+    {
+      "name": "checksum-mismatch-removes-session",
+      "steps": [
+        {
+          "op": "announce",
+          "metadata": {
+            "id": "c0000000-0000-4000-8000-000000000003",
+            "kind": "file",
+            "name": "bad.txt",
+            "size": 5,
+            "mime": "text/plain",
+            "sha256": "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
+          },
+          "policy": {
+            "receivingEnabled": true,
+            "availableBytes": null,
+            "canCreateTemporary": true
+          },
+          "expect": {
+            "accepted": true
+          }
+        },
+        {
+          "op": "chunk",
+          "sid": "c0000000-0000-4000-8000-000000000003",
+          "seq": 0,
+          "dataUtf8": "HELLO",
+          "expect": "ok"
+        },
+        {
+          "op": "finish",
+          "sid": "c0000000-0000-4000-8000-000000000003",
+          "expect": "checksum_mismatch"
+        },
+        {
+          "op": "finish",
+          "sid": "c0000000-0000-4000-8000-000000000003",
+          "expect": "unknown_session"
+        }
+      ]
+    },
+    {
+      "name": "declared-size-mismatch-is-checksum-mismatch",
+      "steps": [
+        {
+          "op": "announce",
+          "metadata": {
+            "id": "d0000000-0000-4000-8000-000000000004",
+            "kind": "file",
+            "name": "short.txt",
+            "size": 6,
+            "mime": "text/plain",
+            "sha256": "ce06092fb948d9ffac7d1a376e404b26b7575bcc11ee05a4615fef4fec3a308b"
+          },
+          "policy": {
+            "receivingEnabled": true,
+            "availableBytes": null,
+            "canCreateTemporary": true
+          },
+          "expect": {
+            "accepted": true
+          }
+        },
+        {
+          "op": "chunk",
+          "sid": "d0000000-0000-4000-8000-000000000004",
+          "seq": 0,
+          "dataUtf8": "hello",
+          "expect": "ok"
+        },
+        {
+          "op": "finish",
+          "sid": "d0000000-0000-4000-8000-000000000004",
+          "expect": "checksum_mismatch"
+        }
+      ]
+    },
+    {
+      "name": "zero-byte-file-ignores-extra-chunk",
+      "steps": [
+        {
+          "op": "announce",
+          "metadata": {
+            "id": "e0000000-0000-4000-8000-000000000005",
+            "kind": "file",
+            "name": "empty.txt",
+            "size": 0,
+            "mime": "application/octet-stream",
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "policy": {
+            "receivingEnabled": true,
+            "availableBytes": null,
+            "canCreateTemporary": true
+          },
+          "expect": {
+            "accepted": true
+          }
+        },
+        {
+          "op": "chunk",
+          "sid": "e0000000-0000-4000-8000-000000000005",
+          "seq": 0,
+          "dataUtf8": "x",
+          "expect": "ok"
+        },
+        {
+          "op": "finish",
+          "sid": "e0000000-0000-4000-8000-000000000005",
+          "expect": {
+            "status": "completed",
+            "destinationName": "empty.txt"
+          }
+        }
+      ]
+    }
+  ],
+  "announceRejections": [
+    {
+      "name": "size-out-of-range",
+      "metadata": {
+        "id": "66666666-6666-4666-8666-666666666666",
+        "kind": "file",
+        "name": "big.bin",
+        "size": 4294967297,
+        "mime": "",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "policy": {
+        "receivingEnabled": true,
+        "availableBytes": null,
+        "canCreateTemporary": true
+      },
+      "response": {
+        "accepted": false,
+        "reason": "size_out_of_range"
+      }
+    },
+    {
+      "name": "receiving-disabled",
+      "metadata": {
+        "id": "77777777-7777-4777-8777-777777777777",
+        "kind": "file",
+        "name": "hello.txt",
+        "size": 5,
+        "mime": "text/plain",
+        "sha256": "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
+      },
+      "policy": {
+        "receivingEnabled": false,
+        "availableBytes": null,
+        "canCreateTemporary": true
+      },
+      "response": {
+        "accepted": false,
+        "reason": "receiving_disabled"
+      }
+    },
+    {
+      "name": "not-enough-space",
+      "metadata": {
+        "id": "88888888-8888-4888-8888-888888888888",
+        "kind": "file",
+        "name": "eleven.bin",
+        "size": 11,
+        "mime": "",
+        "sha256": "b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9"
+      },
+      "policy": {
+        "receivingEnabled": true,
+        "availableBytes": 10,
+        "canCreateTemporary": true
+      },
+      "response": {
+        "accepted": false,
+        "reason": "not_enough_space"
+      }
+    },
+    {
+      "name": "cannot-create-temp",
+      "metadata": {
+        "id": "99999999-9999-4999-8999-999999999999",
+        "kind": "file",
+        "name": "hello.txt",
+        "size": 5,
+        "mime": "text/plain",
+        "sha256": "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
+      },
+      "policy": {
+        "receivingEnabled": true,
+        "availableBytes": null,
+        "canCreateTemporary": false
+      },
+      "response": {
+        "accepted": false,
+        "reason": "cannot_create_temp"
+      }
+    }
+  ],
+  "malformedAnnounce": [
+    {
+      "label": "uppercase-id",
+      "metadata": {
+        "id": "AAAAAAAA-AAAA-4AAA-8AAA-AAAAAAAAAAAA",
+        "kind": "file",
+        "name": "x.txt",
+        "size": 5,
+        "mime": "text/plain",
+        "sha256": "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
+      },
+      "error": "malformed_announce"
+    },
+    {
+      "label": "uppercase-sha256",
+      "metadata": {
+        "id": "44444444-4444-4444-8444-444444444444",
+        "kind": "file",
+        "name": "x.txt",
+        "size": 5,
+        "mime": "text/plain",
+        "sha256": "2CF24DBA5FB0A30E26E83B2AC5B9E29E1B161E5C1FA7425E73043362938B9824"
+      },
+      "error": "malformed_announce"
+    },
+    {
+      "label": "short-sha256",
+      "metadata": {
+        "id": "44444444-4444-4444-8444-444444444444",
+        "kind": "file",
+        "name": "x.txt",
+        "size": 5,
+        "mime": "text/plain",
+        "sha256": "abcd"
+      },
+      "error": "malformed_announce"
+    },
+    {
+      "label": "mime-too-long",
+      "metadata": {
+        "id": "44444444-4444-4444-8444-444444444444",
+        "kind": "file",
+        "name": "x.txt",
+        "size": 5,
+        "mime": "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
+        "sha256": "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
+      },
+      "error": "malformed_announce"
+    }
+  ],
+  "sanitize": [
+    {
+      "raw": "CON",
+      "expected": "_CON"
+    },
+    {
+      "raw": "con.txt",
+      "expected": "_con.txt"
+    },
+    {
+      "raw": "Aux .log",
+      "expected": "_Aux .log"
+    },
+    {
+      "raw": "NUL",
+      "expected": "_NUL"
+    },
+    {
+      "raw": "COM1",
+      "expected": "_COM1"
+    },
+    {
+      "raw": "COM1 ",
+      "expected": "_COM1"
+    },
+    {
+      "raw": "com9.tar.gz",
+      "expected": "_com9.tar.gz"
+    },
+    {
+      "raw": "COM0",
+      "expected": "COM0"
+    },
+    {
+      "raw": "COM10",
+      "expected": "COM10"
+    },
+    {
+      "raw": "COM¹.txt",
+      "expected": "_COM¹.txt"
+    },
+    {
+      "raw": "LPT²",
+      "expected": "_LPT²"
+    },
+    {
+      "raw": "CONIN$",
+      "expected": "_CONIN$"
+    },
+    {
+      "raw": "file.txt:stream",
+      "expected": "file.txt-stream"
+    },
+    {
+      "raw": "报告 v2:final?.pdf",
+      "expected": "报告 v2-final-.pdf"
+    },
+    {
+      "raw": "a<b>c\"d|e\\f/g",
+      "expected": "a-b-c-d-e-f-g"
+    },
+    {
+      "raw": "  trailing...   ",
+      "expected": "trailing"
+    },
+    {
+      "raw": "  hello world  ",
+      "expected": "hello world"
+    },
+    {
+      "raw": "..",
+      "expected": "unnamed"
+    },
+    {
+      "raw": "",
+      "expected": "unnamed"
+    },
+    {
+      "raw": "line\nbreak\u0000name",
+      "expected": "linebreakname"
+    },
+    {
+      "raw": "tab\tname",
+      "expected": "tabname"
+    },
+    {
+      "raw": "C:\\Users\\luma\\evil.txt",
+      "expected": "C--Users-luma-evil.txt"
+    },
+    {
+      "raw": ".bashrc",
+      "expected": ".bashrc"
+    },
+    {
+      "raw": "file. ",
+      "expected": "file"
+    },
+    {
+      "raw": "...hidden...",
+      "expected": "...hidden"
+    }
+  ],
+  "destinationName": [
+    {
+      "kind": "file",
+      "name": "CON.txt",
+      "expected": "_CON.txt"
+    },
+    {
+      "kind": "file",
+      "name": "report?.pdf",
+      "expected": "report-.pdf"
+    },
+    {
+      "kind": "text",
+      "name": "note",
+      "expected": "note.txt"
+    },
+    {
+      "kind": "text",
+      "name": "note.md",
+      "expected": "note.md"
+    },
+    {
+      "kind": "text",
+      "name": "",
+      "expected": "unnamed.txt"
+    },
+    {
+      "kind": "text",
+      "name": "CON",
+      "expected": "_CON.txt"
+    },
+    {
+      "kind": "text",
+      "name": ".bashrc",
+      "expected": ".bashrc.txt"
+    },
+    {
+      "kind": "text",
+      "name": "报告 v2:final?.pdf",
+      "expected": "报告 v2-final-.pdf"
+    }
+  ],
+  "deduplicate": [
+    {
+      "existing": [],
+      "candidate": "report.pdf",
+      "expected": "report.pdf"
+    },
+    {
+      "existing": [
+        "Report.pdf"
+      ],
+      "candidate": "report.PDF",
+      "expected": "report (2).PDF"
+    },
+    {
+      "existing": [
+        "a.txt",
+        "a (2).txt"
+      ],
+      "candidate": "a.txt",
+      "expected": "a (3).txt"
+    },
+    {
+      "existing": [
+        "a (2).txt"
+      ],
+      "candidate": "a.txt",
+      "expected": "a.txt"
+    },
+    {
+      "existing": [
+        "archive.tar.gz"
+      ],
+      "candidate": "archive.tar.gz",
+      "expected": "archive.tar (2).gz"
+    },
+    {
+      "existing": [
+        ".bashrc"
+      ],
+      "candidate": ".bashrc",
+      "expected": ".bashrc (2)"
+    },
+    {
+      "existing": [
+        "Ärger.txt"
+      ],
+      "candidate": "ärger.txt",
+      "expected": "ärger (2).txt"
+    },
+    {
+      "existing": [
+        "noext"
+      ],
+      "candidate": "noext",
+      "expected": "noext (2)"
+    },
+    {
+      "existing": [
+        "a (2).txt",
+        "A.TXT"
+      ],
+      "candidate": "a.txt",
+      "expected": "a (3).txt"
+    }
+  ],
+  "pathBudget": [
+    {
+      "directory": "C:\\Users\\luma\\Downloads\\Luma",
+      "raw": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "expected": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "directory": "C:\\dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "raw": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.txt",
+      "expected": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.txt"
+    }
+  ]
+}

@@ -1,0 +1,166 @@
+{
+  "name": "aead-v2",
+  "secretBase64Url": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+  "lowDeviceId": "11111111-1111-4111-8111-111111111111",
+  "highDeviceId": "22222222-2222-4222-8222-222222222222",
+  "vectors": [
+    {
+      "name": "sync-request-low-to-high",
+      "direction": "low-to-high",
+      "messageKind": "request",
+      "method": "POST",
+      "target": "/v2/sync",
+      "senderDeviceId": "11111111-1111-4111-8111-111111111111",
+      "aad": "luma-v2\nPOST\n/v2/sync\nlow-to-high\nrequest",
+      "aadHex": "6c756d612d76320a504f53540a2f76322f73796e630a6c6f772d746f2d686967680a72657175657374",
+      "nonceHex": "a0a1a2a3a4a5a6a7a8a9aaab",
+      "nonceBase64Url": "oKGio6Slpqeoqaqr",
+      "plaintextHex": "7b2270726f746f636f6c223a322c226465766963654964223a2231313131313131312d313131312d343131312d383131312d313131313131313131313131222c226465766963654e616d65223a224d6163426f6f6b2050726f222c22706c6174666f726d223a226d61636f73222c2261707056657273696f6e223a22322e302e31222c2273796e6365644174223a313736353433323130302e352c226461746173657473223a7b2263616c656e6461722e6576656e7473223a7b227265636f726473223a5b7b226964223a226531222c226465766963654964223a2231313131313131312d313131312d343131312d383131312d313131313131313131313131222c22757064617465644174223a313736353433323030302e32352c2264656c657465644174223a6e756c6c2c227061796c6f6164223a7b22637265617465644174223a313736353433303030302e352c2264617465223a313736353530303030302e3132352c2272656d696e6465724c656164223a31352c227469746c65223a2253796e63207632227d7d5d7d7d7d",
+      "ciphertextHex": "749bf44a0a963fd990f80ed66e78e95860dc1df0e2682e96177f450231f08110978278e0a44002b589cccee16b253021600fc1a53befab50c91d0f9cd4617079d4e1123af7d088e600c3dc049d0d148f7983f16afbd3d1101777accd5a1689f83dad3c46950810ac023dae34f0bb4478c9b5b9b44a52e6dd97e1d11f973e2993a627b21ce3074c82cb54af388acaca393d20220922bab7f3000fc17286e030f38441c9034b3a61a0c8019f86c80acdd361d5edb8b0f2cf9873ce1415427832cb5eca56df3fc2fdad77fc6fc24a3c8074ddadab99b9f9e7ad54bba87155ea64345a25ac9dd9135a8522b090fd7035dfa0095274a7257f47ec6f97e6df699c67758405aa1857ebf35ea655a355566c17bf4fcf966e40dfd2e4362fe6cde0a38a24407c6635aeddfa1de3b2b3e4917e5429515258a1db1aba67726369e55ee0ec64fad57a7c937c1022821b2e5c5fc10ff488e3cc8b5a4d53102b24fe11a5848df7d0ef03ee449a0f7bda37fd90923a31eaef8759e3906b26ed5d9f0affae12545c1275fb148adaae1360653ce0197bf43e19406b33f472ff2592dcaf11b552056e",
+      "ciphertextBase64Url": "dJv0SgqWP9mQ-A7WbnjpWGDcHfDiaC6WF39FAjHwgRCXgnjgpEACtYnMzuFrJTAhYA_BpTvvq1DJHQ-c1GFwedThEjr30IjmAMPcBJ0NFI95g_Fq-9PREBd3rM1aFon4Pa08RpUIEKwCPa408LtEeMm1ubRKUubdl-HRH5c-KZOmJ7Ic4wdMgstUrziKyso5PSAiCSK6t_MAD8FyhuAw84RByQNLOmGgyAGfhsgKzdNh1e24sPLPmHPOFBVCeDLLXspW3z_C_a13_G_CSjyAdN2tq5m5-eetVLuocVXqZDRaJayd2RNahSKwkP1wNd-gCVJ0pyV_R-xvl-bfaZxndYQFqhhX6_NeplWjVVZsF79Pz5ZuQN_S5DYv5s3go4okQHxmNa7d-h3jsrPkkX5UKVFSWKHbGrpncmNp5V7g7GT61Xp8k3wQIoIbLlxfwQ_0iOPMi1pNUxArJP4RpYSN99DvA-5Emg972jf9kJI6Mervh1njkGsm7V2fCv-uElRcEnX7FIrarhNgZTzgGXv0PhlAazP0cv8lktyvEbVSBW4",
+      "envelope": {
+        "nonce": "oKGio6Slpqeoqaqr",
+        "ciphertext": "dJv0SgqWP9mQ-A7WbnjpWGDcHfDiaC6WF39FAjHwgRCXgnjgpEACtYnMzuFrJTAhYA_BpTvvq1DJHQ-c1GFwedThEjr30IjmAMPcBJ0NFI95g_Fq-9PREBd3rM1aFon4Pa08RpUIEKwCPa408LtEeMm1ubRKUubdl-HRH5c-KZOmJ7Ic4wdMgstUrziKyso5PSAiCSK6t_MAD8FyhuAw84RByQNLOmGgyAGfhsgKzdNh1e24sPLPmHPOFBVCeDLLXspW3z_C_a13_G_CSjyAdN2tq5m5-eetVLuocVXqZDRaJayd2RNahSKwkP1wNd-gCVJ0pyV_R-xvl-bfaZxndYQFqhhX6_NeplWjVVZsF79Pz5ZuQN_S5DYv5s3go4okQHxmNa7d-h3jsrPkkX5UKVFSWKHbGrpncmNp5V7g7GT61Xp8k3wQIoIbLlxfwQ_0iOPMi1pNUxArJP4RpYSN99DvA-5Emg972jf9kJI6Mervh1njkGsm7V2fCv-uElRcEnX7FIrarhNgZTzgGXv0PhlAazP0cv8lktyvEbVSBW4"
+      },
+      "envelopeJson": "{\"nonce\":\"oKGio6Slpqeoqaqr\",\"ciphertext\":\"dJv0SgqWP9mQ-A7WbnjpWGDcHfDiaC6WF39FAjHwgRCXgnjgpEACtYnMzuFrJTAhYA_BpTvvq1DJHQ-c1GFwedThEjr30IjmAMPcBJ0NFI95g_Fq-9PREBd3rM1aFon4Pa08RpUIEKwCPa408LtEeMm1ubRKUubdl-HRH5c-KZOmJ7Ic4wdMgstUrziKyso5PSAiCSK6t_MAD8FyhuAw84RByQNLOmGgyAGfhsgKzdNh1e24sPLPmHPOFBVCeDLLXspW3z_C_a13_G_CSjyAdN2tq5m5-eetVLuocVXqZDRaJayd2RNahSKwkP1wNd-gCVJ0pyV_R-xvl-bfaZxndYQFqhhX6_NeplWjVVZsF79Pz5ZuQN_S5DYv5s3go4okQHxmNa7d-h3jsrPkkX5UKVFSWKHbGrpncmNp5V7g7GT61Xp8k3wQIoIbLlxfwQ_0iOPMi1pNUxArJP4RpYSN99DvA-5Emg972jf9kJI6Mervh1njkGsm7V2fCv-uElRcEnX7FIrarhNgZTzgGXv0PhlAazP0cv8lktyvEbVSBW4\"}",
+      "authorization": "Luma2 Sju59qEuZ7RScjlHIEHsyL3iHaJoL_O4MCHYvNT8LKM",
+      "plaintextUtf8": "{\"protocol\":2,\"deviceId\":\"11111111-1111-4111-8111-111111111111\",\"deviceName\":\"MacBook Pro\",\"platform\":\"macos\",\"appVersion\":\"2.0.1\",\"syncedAt\":1765432100.5,\"datasets\":{\"calendar.events\":{\"records\":[{\"id\":\"e1\",\"deviceId\":\"11111111-1111-4111-8111-111111111111\",\"updatedAt\":1765432000.25,\"deletedAt\":null,\"payload\":{\"createdAt\":1765430000.5,\"date\":1765500000.125,\"reminderLead\":15,\"title\":\"Sync v2\"}}]}}}"
+    },
+    {
+      "name": "sync-response-high-to-low",
+      "direction": "high-to-low",
+      "messageKind": "response",
+      "method": "POST",
+      "target": "/v2/sync",
+      "senderDeviceId": "22222222-2222-4222-8222-222222222222",
+      "aad": "luma-v2\nPOST\n/v2/sync\nhigh-to-low\nresponse",
+      "aadHex": "6c756d612d76320a504f53540a2f76322f73796e630a686967682d746f2d6c6f770a726573706f6e7365",
+      "nonceHex": "b0b1b2b3b4b5b6b7b8b9babb",
+      "nonceBase64Url": "sLGys7S1tre4ubq7",
+      "plaintextHex": "7b2270726f746f636f6c223a322c226465766963654964223a2232323232323232322d323232322d343232322d383232322d323232323232323232323232222c226465766963654e616d65223a2257696e646f7773205043222c22706c6174666f726d223a2277696e646f7773222c2261707056657273696f6e223a22322e302e31222c2273796e6365644174223a313736353433323230302e352c227472616e73666572506f7274223a34373832312c226461746173657473223a7b2263616c656e6461722e6576656e7473223a7b227265636f726473223a5b7b226964223a226531222c226465766963654964223a2232323232323232322d323232322d343232322d383232322d323232323232323232323232222c22757064617465644174223a313736353433323230302e32352c2264656c657465644174223a6e756c6c2c227061796c6f6164223a7b22637265617465644174223a313736353433303030302e352c2264617465223a313736353530303030302e3132352c2272656d696e6465724c656164223a31352c227469746c65223a2253796e632076322057696e646f7773227d7d2c7b226964223a226532222c226465766963654964223a2231313131313131312d313131312d343131312d383131312d313131313131313131313131222c22757064617465644174223a313736353433323130302e352c2264656c657465644174223a313736353433323130302e352c227061796c6f6164223a7b7d7d5d7d7d7d",
+      "ciphertextHex": "dc9acf51dc11ac2054d2bbf06352dc141933581b3ec21ed52fc088e3c7a3b136734f1ebf6e47ba6cff14d06d045fe9454e418a0c92ff3ad02dd736cf7e5304bd83afd7d3036c4a709a25fa410a7487463da07ca690cab5ee2733068142ddd5e8f2044ad48a8b05882539ba4296557121184450c7059d0481fb17e6a6e4040aac4b5e709c00d5708f2a812d3e0935ffce3ad826a30ed453509ad5161f2fedcfcd2f38abe246f87e2a51879ab27998aa5385e014418b5378ad53d2213a0a30f7da123caaaefe518da30dc3407d58497661be62cdd7cb4f7ad333648d95e871e6993ffcf05d1bc5543551851c4358d28d844353efdeeb082971975bf75823312d0efbaf1215a2302213a41eed12c885ce1f0694e7b00927eb0cc32ebe14f44f2da6b0e3907a14eac610e476dbbdacde0fc28ec37f37b5160198875567dfd4b7bacb164ec427b7cb309735b6319939df025a99c93e3086af8da138da2618f821ccdf56c75705f239e2474424e542da10a3ec825b642ca8b2d93e30e2783f3b7841f63d6d7962f5f452bd6fe255ee9f3b2d2920275788c31661a9fed8ee83fb913249af947907767281145de64668cac5303d7789bdd79445133aecd1b88d810fb58179dd787131e3105421636c70eb99b73ed72dc73041b9b97ddff463b1326c53bdb8f24adcc317ab2d7250bfc78c40bf76a45290b0138b6960c98684de705abce5e7f44d567fc2503742f8bca1547709ee454d8009b34067bd27c6ba7387fd05763d6c20e9bc1f04bf69b37b88988730ce67909d3dae9802206d33e2",
+      "ciphertextBase64Url": "3JrPUdwRrCBU0rvwY1LcFBkzWBs-wh7VL8CI48ejsTZzTx6_bke6bP8U0G0EX-lFTkGKDJL_OtAt1zbPflMEvYOv19MDbEpwmiX6QQp0h0Y9oHymkMq17iczBoFC3dXo8gRK1IqLBYglObpCllVxIRhEUMcFnQSB-xfmpuQECqxLXnCcANVwjyqBLT4JNf_OOtgmow7UU1Ca1RYfL-3PzS84q-JG-H4qUYeasnmYqlOF4BRBi1N4rVPSIToKMPfaEjyqrv5RjaMNw0B9WEl2Yb5izdfLT3rTM2SNlehx5pk__PBdG8VUNVGFHENY0o2EQ1Pv3usIKXGXW_dYIzEtDvuvEhWiMCITpB7tEsiFzh8GlOewCSfrDMMuvhT0Ty2msOOQehTqxhDkdtu9rN4Pwo7Dfze1FgGYh1Vn39S3ussWTsQnt8swlzW2MZk53wJamck-MIavjaE42iYY-CHM31bHVwXyOeJHRCTlQtoQo-yCW2QsqLLZPjDieD87eEH2PW15YvX0Ur1v4lXunzstKSAnV4jDFmGp_tjug_uRMkmvlHkHdnKBFF3mRmjKxTA9d4m915RFEzrs0biNgQ-1gXndeHEx4xBUIWNscOuZtz7XLccwQbm5fd_0Y7EybFO9uPJK3MMXqy1yUL_HjEC_dqRSkLATi2lgyYaE3nBavOXn9E1Wf8JQN0L4vKFUdwnuRU2ACbNAZ70nxrpzh_0Fdj1sIOm8HwS_abN7iJiHMM5nkJ09rpgCIG0z4g",
+      "envelope": {
+        "nonce": "sLGys7S1tre4ubq7",
+        "ciphertext": "3JrPUdwRrCBU0rvwY1LcFBkzWBs-wh7VL8CI48ejsTZzTx6_bke6bP8U0G0EX-lFTkGKDJL_OtAt1zbPflMEvYOv19MDbEpwmiX6QQp0h0Y9oHymkMq17iczBoFC3dXo8gRK1IqLBYglObpCllVxIRhEUMcFnQSB-xfmpuQECqxLXnCcANVwjyqBLT4JNf_OOtgmow7UU1Ca1RYfL-3PzS84q-JG-H4qUYeasnmYqlOF4BRBi1N4rVPSIToKMPfaEjyqrv5RjaMNw0B9WEl2Yb5izdfLT3rTM2SNlehx5pk__PBdG8VUNVGFHENY0o2EQ1Pv3usIKXGXW_dYIzEtDvuvEhWiMCITpB7tEsiFzh8GlOewCSfrDMMuvhT0Ty2msOOQehTqxhDkdtu9rN4Pwo7Dfze1FgGYh1Vn39S3ussWTsQnt8swlzW2MZk53wJamck-MIavjaE42iYY-CHM31bHVwXyOeJHRCTlQtoQo-yCW2QsqLLZPjDieD87eEH2PW15YvX0Ur1v4lXunzstKSAnV4jDFmGp_tjug_uRMkmvlHkHdnKBFF3mRmjKxTA9d4m915RFEzrs0biNgQ-1gXndeHEx4xBUIWNscOuZtz7XLccwQbm5fd_0Y7EybFO9uPJK3MMXqy1yUL_HjEC_dqRSkLATi2lgyYaE3nBavOXn9E1Wf8JQN0L4vKFUdwnuRU2ACbNAZ70nxrpzh_0Fdj1sIOm8HwS_abN7iJiHMM5nkJ09rpgCIG0z4g"
+      },
+      "envelopeJson": "{\"nonce\":\"sLGys7S1tre4ubq7\",\"ciphertext\":\"3JrPUdwRrCBU0rvwY1LcFBkzWBs-wh7VL8CI48ejsTZzTx6_bke6bP8U0G0EX-lFTkGKDJL_OtAt1zbPflMEvYOv19MDbEpwmiX6QQp0h0Y9oHymkMq17iczBoFC3dXo8gRK1IqLBYglObpCllVxIRhEUMcFnQSB-xfmpuQECqxLXnCcANVwjyqBLT4JNf_OOtgmow7UU1Ca1RYfL-3PzS84q-JG-H4qUYeasnmYqlOF4BRBi1N4rVPSIToKMPfaEjyqrv5RjaMNw0B9WEl2Yb5izdfLT3rTM2SNlehx5pk__PBdG8VUNVGFHENY0o2EQ1Pv3usIKXGXW_dYIzEtDvuvEhWiMCITpB7tEsiFzh8GlOewCSfrDMMuvhT0Ty2msOOQehTqxhDkdtu9rN4Pwo7Dfze1FgGYh1Vn39S3ussWTsQnt8swlzW2MZk53wJamck-MIavjaE42iYY-CHM31bHVwXyOeJHRCTlQtoQo-yCW2QsqLLZPjDieD87eEH2PW15YvX0Ur1v4lXunzstKSAnV4jDFmGp_tjug_uRMkmvlHkHdnKBFF3mRmjKxTA9d4m915RFEzrs0biNgQ-1gXndeHEx4xBUIWNscOuZtz7XLccwQbm5fd_0Y7EybFO9uPJK3MMXqy1yUL_HjEC_dqRSkLATi2lgyYaE3nBavOXn9E1Wf8JQN0L4vKFUdwnuRU2ACbNAZ70nxrpzh_0Fdj1sIOm8HwS_abN7iJiHMM5nkJ09rpgCIG0z4g\"}",
+      "authorization": "Luma2 gDS0fjdiG5m9QoueWVCB7pUVx7gENbiB5GfAOAT1l48",
+      "plaintextUtf8": "{\"protocol\":2,\"deviceId\":\"22222222-2222-4222-8222-222222222222\",\"deviceName\":\"Windows PC\",\"platform\":\"windows\",\"appVersion\":\"2.0.1\",\"syncedAt\":1765432200.5,\"transferPort\":47821,\"datasets\":{\"calendar.events\":{\"records\":[{\"id\":\"e1\",\"deviceId\":\"22222222-2222-4222-8222-222222222222\",\"updatedAt\":1765432200.25,\"deletedAt\":null,\"payload\":{\"createdAt\":1765430000.5,\"date\":1765500000.125,\"reminderLead\":15,\"title\":\"Sync v2 Windows\"}},{\"id\":\"e2\",\"deviceId\":\"11111111-1111-4111-8111-111111111111\",\"updatedAt\":1765432100.5,\"deletedAt\":1765432100.5,\"payload\":{}}]}}}"
+    },
+    {
+      "name": "transfer-announce-low-to-high",
+      "direction": "low-to-high",
+      "messageKind": "request",
+      "method": "POST",
+      "target": "/v2/transfer/announce",
+      "senderDeviceId": "11111111-1111-4111-8111-111111111111",
+      "aad": "luma-v2\nPOST\n/v2/transfer/announce\nlow-to-high\nrequest",
+      "aadHex": "6c756d612d76320a504f53540a2f76322f7472616e736665722f616e6e6f756e63650a6c6f772d746f2d686967680a72657175657374",
+      "nonceHex": "c0c1c2c3c4c5c6c7c8c9cacb",
+      "nonceBase64Url": "wMHCw8TFxsfIycrL",
+      "plaintextHex": "7b226964223a2234343434343434342d343434342d343434342d383434342d343434343434343434343434222c226b696e64223a2266696c65222c226e616d65223a22e68aa5e5918a2076323a66696e616c3f2e706466222c2273697a65223a31322c226d696d65223a226170706c69636174696f6e2f706466222c22736861323536223a2261393438393034663266306634373962386638313937363934623330313834623064326564316331636432613165633066623835643239396131393261343437227d",
+      "ciphertextHex": "b4278c1307fec98d261308b11a7fdf210df6b4906819e26a86ff505e5333454c2895df2dfce8ea3f83edae4b588015d0b8769c624fb2e83f24e83d5588f2269e6ed5cc463eed295965b823d300bb7c49ba1f1a0967520b78047208c83af74aa429796fc49ecad28640830d7a16ae200ae3e307435f5af4a246a4e173eaf228f9e7ab7c2faa4a6742470cabea280ad80213180726bde1e4842d75f3fceb2839afb5f358c269c747c16b08d92db01c99c4233321d04aff2fa1ed992152c2f93fe60e1939125cf222659a91f7fb6779287649e733698f843b49",
+      "ciphertextBase64Url": "tCeMEwf-yY0mEwixGn_fIQ32tJBoGeJqhv9QXlMzRUwold8t_OjqP4PtrktYgBXQuHacYk-y6D8k6D1ViPImnm7VzEY-7SlZZbgj0wC7fEm6HxoJZ1ILeARyCMg690qkKXlvxJ7K0oZAgw16Fq4gCuPjB0NfWvSiRqThc-ryKPnnq3wvqkpnQkcMq-ooCtgCExgHJr3h5IQtdfP86yg5r7XzWMJpx0fBawjZLbAcmcQjMyHQSv8voe2ZIVLC-T_mDhk5ElzyImWakff7Z3kodknnM2mPhDtJ",
+      "envelope": {
+        "nonce": "wMHCw8TFxsfIycrL",
+        "ciphertext": "tCeMEwf-yY0mEwixGn_fIQ32tJBoGeJqhv9QXlMzRUwold8t_OjqP4PtrktYgBXQuHacYk-y6D8k6D1ViPImnm7VzEY-7SlZZbgj0wC7fEm6HxoJZ1ILeARyCMg690qkKXlvxJ7K0oZAgw16Fq4gCuPjB0NfWvSiRqThc-ryKPnnq3wvqkpnQkcMq-ooCtgCExgHJr3h5IQtdfP86yg5r7XzWMJpx0fBawjZLbAcmcQjMyHQSv8voe2ZIVLC-T_mDhk5ElzyImWakff7Z3kodknnM2mPhDtJ"
+      },
+      "envelopeJson": "{\"nonce\":\"wMHCw8TFxsfIycrL\",\"ciphertext\":\"tCeMEwf-yY0mEwixGn_fIQ32tJBoGeJqhv9QXlMzRUwold8t_OjqP4PtrktYgBXQuHacYk-y6D8k6D1ViPImnm7VzEY-7SlZZbgj0wC7fEm6HxoJZ1ILeARyCMg690qkKXlvxJ7K0oZAgw16Fq4gCuPjB0NfWvSiRqThc-ryKPnnq3wvqkpnQkcMq-ooCtgCExgHJr3h5IQtdfP86yg5r7XzWMJpx0fBawjZLbAcmcQjMyHQSv8voe2ZIVLC-T_mDhk5ElzyImWakff7Z3kodknnM2mPhDtJ\"}",
+      "authorization": "Luma2 Sju59qEuZ7RScjlHIEHsyL3iHaJoL_O4MCHYvNT8LKM",
+      "plaintextUtf8": "{\"id\":\"44444444-4444-4444-8444-444444444444\",\"kind\":\"file\",\"name\":\"报告 v2:final?.pdf\",\"size\":12,\"mime\":\"application/pdf\",\"sha256\":\"a948904f2f0f479b8f8197694b30184b0d2ed1c1cd2a1ec0fb85d299a192a447\"}"
+    },
+    {
+      "name": "transfer-announce-response-high-to-low",
+      "direction": "high-to-low",
+      "messageKind": "response",
+      "method": "POST",
+      "target": "/v2/transfer/announce",
+      "senderDeviceId": "22222222-2222-4222-8222-222222222222",
+      "aad": "luma-v2\nPOST\n/v2/transfer/announce\nhigh-to-low\nresponse",
+      "aadHex": "6c756d612d76320a504f53540a2f76322f7472616e736665722f616e6e6f756e63650a686967682d746f2d6c6f770a726573706f6e7365",
+      "nonceHex": "d0d1d2d3d4d5d6d7d8d9dadb",
+      "nonceBase64Url": "0NHS09TV1tfY2drb",
+      "plaintextHex": "7b226163636570746564223a747275657d",
+      "ciphertextHex": "2062fc571f59a343a4dd003b92a565cc76667f8044d1cf8b28092936ac64ea07c2",
+      "ciphertextBase64Url": "IGL8Vx9Zo0Ok3QA7kqVlzHZmf4BE0c-LKAkpNqxk6gfC",
+      "envelope": {
+        "nonce": "0NHS09TV1tfY2drb",
+        "ciphertext": "IGL8Vx9Zo0Ok3QA7kqVlzHZmf4BE0c-LKAkpNqxk6gfC"
+      },
+      "envelopeJson": "{\"nonce\":\"0NHS09TV1tfY2drb\",\"ciphertext\":\"IGL8Vx9Zo0Ok3QA7kqVlzHZmf4BE0c-LKAkpNqxk6gfC\"}",
+      "authorization": "Luma2 gDS0fjdiG5m9QoueWVCB7pUVx7gENbiB5GfAOAT1l48",
+      "plaintextUtf8": "{\"accepted\":true}"
+    },
+    {
+      "name": "transfer-chunk-low-to-high",
+      "direction": "low-to-high",
+      "messageKind": "request",
+      "method": "POST",
+      "target": "/v2/transfer/chunk?sid=44444444-4444-4444-8444-444444444444&seq=3",
+      "senderDeviceId": "11111111-1111-4111-8111-111111111111",
+      "aad": "luma-v2\nPOST\n/v2/transfer/chunk?sid=44444444-4444-4444-8444-444444444444&seq=3\nlow-to-high\nrequest",
+      "aadHex": "6c756d612d76320a504f53540a2f76322f7472616e736665722f6368756e6b3f7369643d34343434343434342d343434342d343434342d383434342d343434343434343434343434267365713d330a6c6f772d746f2d686967680a72657175657374",
+      "nonceHex": "e0e1e2e3e4e5e6e7e8e9eaeb",
+      "nonceBase64Url": "4OHi4-Tl5ufo6err",
+      "plaintextHex": "0001020304050607fffe",
+      "ciphertextHex": "a45266d7d1f8b5ba74cdb866057bf50514c4b00f78814a613564",
+      "ciphertextBase64Url": "pFJm19H4tbp0zbhmBXv1BRTEsA94gUphNWQ",
+      "envelope": {
+        "nonce": "4OHi4-Tl5ufo6err",
+        "ciphertext": "pFJm19H4tbp0zbhmBXv1BRTEsA94gUphNWQ"
+      },
+      "envelopeJson": "{\"nonce\":\"4OHi4-Tl5ufo6err\",\"ciphertext\":\"pFJm19H4tbp0zbhmBXv1BRTEsA94gUphNWQ\"}",
+      "authorization": "Luma2 Sju59qEuZ7RScjlHIEHsyL3iHaJoL_O4MCHYvNT8LKM"
+    },
+    {
+      "name": "transfer-chunk-response-high-to-low",
+      "direction": "high-to-low",
+      "messageKind": "response",
+      "method": "POST",
+      "target": "/v2/transfer/chunk?sid=44444444-4444-4444-8444-444444444444&seq=3",
+      "senderDeviceId": "22222222-2222-4222-8222-222222222222",
+      "aad": "luma-v2\nPOST\n/v2/transfer/chunk?sid=44444444-4444-4444-8444-444444444444&seq=3\nhigh-to-low\nresponse",
+      "aadHex": "6c756d612d76320a504f53540a2f76322f7472616e736665722f6368756e6b3f7369643d34343434343434342d343434342d343434342d383434342d343434343434343434343434267365713d330a686967682d746f2d6c6f770a726573706f6e7365",
+      "nonceHex": "f0f1f2f3f4f5f6f7f8f9fafb",
+      "nonceBase64Url": "8PHy8_T19vf4-fr7",
+      "plaintextHex": "7b226f6b223a747275657d",
+      "ciphertextHex": "40998b99b83f234ee9b0482a24b4e74b0804649134b300da84e9e2",
+      "ciphertextBase64Url": "QJmLmbg_I07psEgqJLTnSwgEZJE0swDahOni",
+      "envelope": {
+        "nonce": "8PHy8_T19vf4-fr7",
+        "ciphertext": "QJmLmbg_I07psEgqJLTnSwgEZJE0swDahOni"
+      },
+      "envelopeJson": "{\"nonce\":\"8PHy8_T19vf4-fr7\",\"ciphertext\":\"QJmLmbg_I07psEgqJLTnSwgEZJE0swDahOni\"}",
+      "authorization": "Luma2 gDS0fjdiG5m9QoueWVCB7pUVx7gENbiB5GfAOAT1l48",
+      "plaintextUtf8": "{\"ok\":true}"
+    },
+    {
+      "name": "transfer-finish-low-to-high",
+      "direction": "low-to-high",
+      "messageKind": "request",
+      "method": "POST",
+      "target": "/v2/transfer/finish?sid=44444444-4444-4444-8444-444444444444",
+      "senderDeviceId": "11111111-1111-4111-8111-111111111111",
+      "aad": "luma-v2\nPOST\n/v2/transfer/finish?sid=44444444-4444-4444-8444-444444444444\nlow-to-high\nrequest",
+      "aadHex": "6c756d612d76320a504f53540a2f76322f7472616e736665722f66696e6973683f7369643d34343434343434342d343434342d343434342d383434342d3434343434343434343434340a6c6f772d746f2d686967680a72657175657374",
+      "nonceHex": "1a2b3c4d5e6f708192a3b4c5",
+      "nonceBase64Url": "Gis8TV5vcIGSo7TF",
+      "plaintextHex": "7b7d",
+      "ciphertextHex": "73ce6708c8ae46ed013073755b55c64dc5f0",
+      "ciphertextBase64Url": "c85nCMiuRu0BMHN1W1XGTcXw",
+      "envelope": {
+        "nonce": "Gis8TV5vcIGSo7TF",
+        "ciphertext": "c85nCMiuRu0BMHN1W1XGTcXw"
+      },
+      "envelopeJson": "{\"nonce\":\"Gis8TV5vcIGSo7TF\",\"ciphertext\":\"c85nCMiuRu0BMHN1W1XGTcXw\"}",
+      "authorization": "Luma2 Sju59qEuZ7RScjlHIEHsyL3iHaJoL_O4MCHYvNT8LKM",
+      "plaintextUtf8": "{}"
+    }
+  ],
+  "tamperMustFail": {
+    "wrongDirectionKey": true,
+    "wrongAad": true,
+    "modifiedCiphertext": true
+  }
+}
