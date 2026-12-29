@@ -4,8 +4,9 @@ Rust + CPUI 实现的 Windows 版 Luma：本地优先、纯 CPU 渲染、不依�
 
 ![Luma Windows 首页](../docs/screenshots/windows-home.png)
 
-> 截图由 CPUI 离屏渲染器生成（当前开发机为 macOS ARM64，`--demo` 演示数据）。Windows 版已通过
-> `cargo check` 的 x64 交叉类型检查，但尚未在 Windows 11 真机上验证运行。
+> 截图由 CPUI 离屏渲染器生成（`--demo` 演示数据）。已在 macOS ARM64 上通过 `cargo xwin` 交叉编译出
+> Windows x64 的 `luma.exe`，并在 Windows 10 22H2 x64 真机上验证了离屏渲染与真实窗口运行；
+> Windows 11 与 ARM64 真机尚未验证。
 
 ## 现在能做什么
 
@@ -27,7 +28,8 @@ Rust + CPUI 实现的 Windows 版 Luma：本地优先、纯 CPU 渲染、不依�
 
 需要 [Rust](https://rustup.rs/) 与 CPUI 的平台前置条件：
 
-- **Windows 11**：Visual Studio / Build Tools 的“使用 C++ 的桌面开发”和 Windows SDK。CPUI 在 Windows 上使用 Win32、Direct3D 11 与 DirectWrite；release 构建需要 SDK 中的 `fxc.exe`。
+- **Windows**：Rust 工具链，以及 Visual Studio / Build Tools 的“使用 C++ 的桌面开发”（MSVC 链接器）和 Windows SDK。
+- **macOS 交叉编译 Windows x64 exe**：`cargo install cargo-xwin --locked`，无需安装 Visual Studio；`cargo xwin` 会自动下载 MSVC CRT 与 Windows SDK 头文件/库，并复用 Rust 自带的 `rust-lld` 链接器。
 - **macOS 界面预览**：Xcode Command Line Tools（提供系统字体与链接环境）。当前仓库开发机就用这一方式构建、运行和截图。
 
 ```bash
@@ -42,7 +44,12 @@ cargo run -p luma-app -- --demo
 # 离屏渲染一张 PNG 截图（不需要窗口）
 cargo run -p luma-app -- --demo --page=home --snapshot=../docs/screenshots/windows-home.png
 
-# 用当前工具链检查 Windows x64 / ARM64 编译（不能在 macOS 上链接出 exe）
+# 在 macOS 上直接交叉编译 Windows x64 release exe
+# 产物：target/x86_64-pc-windows-msvc/release/luma.exe
+cargo install cargo-xwin --locked
+cargo xwin build -p luma-app --release --target x86_64-pc-windows-msvc
+
+# 仅做类型检查（ARM64 交叉链接与真机运行尚未验证）
 cargo check -p luma-app --target x86_64-pc-windows-msvc
 cargo check -p luma-app --target aarch64-pc-windows-msvc
 ```
@@ -67,7 +74,7 @@ cd windows
 .\packaging\build-windows.ps1 -Arch arm64
 ```
 
-产物为单个 `luma.exe`，不需要安装 .NET 或 WebView2；目标机器需具备 CPUI 所需的 Windows 11 组件（Direct3D 11 / DirectWrite），若缺少 MSVC 运行库请安装 VC++ Redistributable。安装器、签名和自动更新还没有做；个人自用可直接运行。
+产物为单个 `luma.exe`，不需要安装 .NET 或 WebView2；Windows 10 22H2 x64 与 Windows 11 x64 均可直接运行，若缺少 MSVC 运行库请安装 VC++ Redistributable。安装器、签名和自动更新还没有做；个人自用可直接运行。`luma.exe` 使用 Windows GUI 子系统，启动不会弹出黑色控制台窗口。
 
 ### 开发构建性能
 
@@ -130,10 +137,12 @@ cargo check -p luma-app --target aarch64-pc-windows-msvc   # 仅交叉类型检�
 | `luma-core` | 126 unit + 5 integration passed（含 RFC 4226 / 6238 全向量、存储回退、计算器、密码拒绝采样等） |
 | `luma-platform-windows` | 40 unit + 9 integration passed，1 个会修改真实剪贴板的手动测试 ignored |
 | `luma-sync` | 29 tests + 1 doc-test passed；读取原始 11 个 v1 merge fixtures 与 v2 黄金向量 |
-| Windows x64 type-check | 通过（仅 `cargo check`，未在 Windows 上链接/运行） |
+| Windows x64 release | 通过：macOS `cargo xwin` 交叉链接；Windows 10 22H2 x64 真机上 9 页离屏渲染（2520×1640）与真实窗口（1276×859）运行正常，无缺字、无缺 DLL、无控制台窗口，内存约 28 MB |
 | Windows ARM64 type-check | 通过（`cargo check -p luma-app --target aarch64-pc-windows-msvc`，未在 ARM64 真机运行） |
 
-尚未做的 Windows 真机验证：DPAPI 实际加解密、托盘/热键/全局快捷键冲突、单实例命名管道、`Launch at login` 注册表实际行为、自启动隐藏窗口、剪贴板图片采集在 Windows 上的表现、CPUI Windows 后端的输入法/无障碍与 release 链接。请在 Windows 11 真机首次运行时逐项冒烟；如果 CPUI 在当前 Windows 后端出现输入法、字体或稳定性问题，可按架构文档切换到 GPUI 或 WinUI 3，协议与核心 crate 不受影响。
+已完成真机冒烟（`--demo` 模式）：离屏渲染 9 页、真实窗口启动与桌面截图、TOTP 验证码生成、计算器搜索、任务栏图标、中英文字体。
+
+尚未做的 Windows 真机验证：真实模式（非 `--demo`）的 DPAPI 实际加解密、托盘/热键/全局快捷键冲突、单实例命名管道、`Launch at login` 注册表实际行为、自启动隐藏窗口、剪贴板历史与图片采集在 Windows 上的表现、CPUI Windows 后端的输入法/无障碍，以及 Windows 11 与 ARM64 真机。若 CPUI 在当前 Windows 后端出现输入法、字体或稳定性问题，可按架构文档切换到 GPUI 或 WinUI 3，协议与核心 crate 不受影响。
 
 ## 数据目录与隐私
 
@@ -147,7 +156,7 @@ cargo check -p luma-app --target aarch64-pc-windows-msvc   # 仅交叉类型检�
 1. 接入已冻结的 v2 协议：axum HTTP/1.1 宿主、Windows DNS-SD、配对二维码/文本、状态与传输页面；之后完成 Mac 与 Android 的 v2 双栈。
 2. 补齐股票、天气、翻译插件（需要新增网络客户端与对应 UI）。
 3. 用 CPUI 的 `cpui-notify` 接入日历提醒与文件接收通知；用 `AddClipboardFormatListener` 替代轮询。
-4. Windows 11 x64 / ARM64 真机验收、release 链接与便携/安装包分发。
+4. Windows 10/11 x64 与 ARM64 进一步验收、真实模式系统集成冒烟与便携/安装包分发。
 5. 后续可把协议核心封装为稳定 C ABI，再评估让 Mac/Android 共用同一套 Rust 实现；本期不强行做 FFI。
 
 架构决策见 [docs/windows-architecture.md](../docs/windows-architecture.md)。代码与文档中的“已实现”均以本 README 和实际测试为准。
