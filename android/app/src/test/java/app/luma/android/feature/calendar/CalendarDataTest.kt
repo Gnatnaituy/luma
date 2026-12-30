@@ -149,6 +149,50 @@ class CalendarDataTest {
         assertEquals("闰六月", CalendarData.lunarText(millis(2025, 7, 10)))
     }
 
+    // ---- 生产农历表（LunarTableLookup，与 Mac Calendar(.chinese) 逐日一致） ----
+
+    @Test
+    fun productionLunarTableMatchesMacFor2027BoundaryYear() {
+        // ICU 曾把 2027 春节算在 2/7（比 Mac / 官方历法晚一天）；年表必须与 Mac 一致：2/6 正月初一。
+        val lookup = LunarTableLookup
+        assertEquals(LunarComponents(12, 28, false), lookup.componentsAt(millis(2027, 2, 4)))
+        assertEquals(LunarComponents(12, 29, false), lookup.componentsAt(millis(2027, 2, 5)))
+        assertEquals(LunarComponents(1, 1, false), lookup.componentsAt(millis(2027, 2, 6)))
+        assertEquals(LunarComponents(1, 11, false), lookup.componentsAt(millis(2027, 2, 16)))
+        assertEquals(LunarComponents(1, 12, false), lookup.componentsAt(millis(2027, 2, 17)))
+        assertEquals(LunarComponents(1, 15, false), lookup.componentsAt(millis(2027, 2, 20)))
+        assertEquals(LunarComponents(1, 30, false), lookup.componentsAt(millis(2027, 3, 7)))
+        assertEquals(LunarComponents(2, 1, false), lookup.componentsAt(millis(2027, 3, 8)))
+    }
+
+    @Test
+    fun productionLunarTableMatchesMacForOtherKnownBoundaries() {
+        val lookup = LunarTableLookup
+        // 2030 春节：Apple / 官方 2/3 正月初一（ICU 算作 2/2）。
+        assertEquals(LunarComponents(12, 30, false), lookup.componentsAt(millis(2030, 2, 2)))
+        assertEquals(LunarComponents(1, 1, false), lookup.componentsAt(millis(2030, 2, 3)))
+        // 2025 闰六月与 2025/2026 春节。
+        assertEquals(LunarComponents(6, 1, true), lookup.componentsAt(millis(2025, 7, 25)))
+        assertEquals(LunarComponents(1, 1, false), lookup.componentsAt(millis(2025, 1, 29)))
+        assertEquals(LunarComponents(1, 1, false), lookup.componentsAt(millis(2026, 2, 17)))
+        // 2018 十月初一：Apple / 官方 11/8（ICU 算作 11/7）。
+        assertEquals(LunarComponents(9, 29, false), lookup.componentsAt(millis(2018, 11, 6)))
+        assertEquals(LunarComponents(10, 1, false), lookup.componentsAt(millis(2018, 11, 8)))
+        // 超出年表范围返回 null。
+        assertNull(lookup.componentsAt(millis(1899, 12, 31)))
+        assertNull(lookup.componentsAt(millis(2101, 2, 1)))
+    }
+
+    @Test
+    fun productionLunarTableDrivesFestivalAndLunarText() {
+        CalendarData.installLunarLookupForTesting(null)
+        assertEquals("春节", CalendarData.festival(millis(2027, 2, 6)))
+        assertEquals("正月", CalendarData.lunarText(millis(2027, 2, 6)))
+        assertEquals("除夕", CalendarData.festival(millis(2027, 2, 5)))
+        assertEquals("十二", CalendarData.lunarText(millis(2027, 2, 17)))
+        assertEquals("元宵节", CalendarData.festival(millis(2027, 2, 20)))
+    }
+
     // ---- 公历节日 ----
 
     @Test

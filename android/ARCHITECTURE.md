@@ -325,7 +325,7 @@ suspend fun resolvePairingCandidates(invite: Pairing.Invite, endpointResolver: L
 
 ### 4.1 日历（feature/calendar）
 
-移植 `CalendarService.swift` + `CalendarEventStore.swift`：月历（农历角标 `android.icu.util.ChineseCalendar`、节气 2000–2099 系数表、公历/农历/传统节日、2025–2026 法定节假日表）、事件 CRUD（`reminderLead` 分钟枚举与 Mac 一致：0/5/15/30/60/1440）、`AlarmManager` 提醒 + `BroadcastReceiver` + 通知渠道。
+移植 `CalendarService.swift` + `CalendarEventStore.swift`：月历（农历角标 `LunarTableLookup`（1900–2100 农历年表，逐日对齐 Mac 的 `Calendar(.chinese)`；不用 `android.icu.util.ChineseCalendar`，ICU 在 2027/2030/2018 等边界年份与 Apple 历法差一天）、节气 2000–2099 系数表、公历/农历/传统节日、2025–2026 法定节假日表）、事件 CRUD（`reminderLead` 分钟枚举与 Mac 一致：0/5/15/30/60/1440）、`AlarmManager` 提醒 + `BroadcastReceiver` + 通知渠道。
 
 **事件 payload / 重复规则（`CalendarModels.kt`，同步协议 §5 `calendar.events`）**
 

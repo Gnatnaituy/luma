@@ -11,7 +11,7 @@
 | 数据 | Mac 端现状 | 同步涉及内容 |
 | --- | --- | --- |
 | 日历事件 | `[LumaCalendarEvent]`（UUID/title/date/reminderLead/createdAt）存 UserDefaults `luma.calendar.events.v1` | 事件全量，双向增删改 |
-| 农历/节气/节假日 | `LumaCalendarData` 纯本地计算：农历走系统 ChineseCalendar，节气是 2000–2099 系数表 + 少量 pinned 修正，节假日 2025/2026 内置表 | 不需要同步，直接移植算法与表 |
+| 农历/节气/节假日 | `LumaCalendarData` 纯本地计算：农历走内置 1900–2100 年表（与 Mac `Calendar(.chinese)` 逐日一致），节气是 2000–2099 系数表 + 少量 pinned 修正，节假日 2025/2026 内置表 | 不需要同步，直接移植算法与表 |
 | 股票 | 自选记录 `[StockSnapshot]` 存 `luma.stock.query-records.v1`；红涨绿跌 `luma.stock.color-theme.v1`；数据源 `luma.stock.data-source.v1`；行情走公网 API（eastmoney / 腾讯 / 新浪） | 同步自选列表与偏好；行情两端各自拉公网 |
 | 两步验证 | 账户 `[TwoFactorAccount]` 存 `luma.twofactor.accounts.v1`；**密钥在钥匙串单条目**（`app.luma.launcher.two-factor`，JSON `{uuid: secret}`），配置导出从不包含密钥 | 账户元数据常规同步；密钥需显式开关、加密同步 |
 | 插件设置 | `Luma.pluginConfigurations` 等 | Android 端交互形态不同，不逐项同步，只同步上面列出的语义化数据集 |
@@ -60,7 +60,7 @@
 | 序列化 | kotlinx.serialization | 与 Mac 端 JSON 字段一一对应，便于互通 |
 | 本地存储 | 单 JSON 文件/数据集（filesDir，原子写） | 数据量小，镜像 Mac 的 UserDefaults+JSON 模式；不引 Room/DataStore |
 | 二维码 | 扫码：CameraX + zxing-core；生成：zxing | zxing-core 纯 Java 约 0.6 MB；不引 ML Kit |
-| minSdk | 26（Android 8.0） | `android.icu.util.ChineseCalendar`（API 24+）满足农历需求；覆盖 >97% 设备 |
+| minSdk | 26（Android 8.0） | 覆盖 >97% 设备；农历改用内置 1900–2100 年表（与 Mac 的 `Calendar(.chinese)` 逐日一致），不依赖系统 ICU 版本差异 |
 | 依赖注入 | 无框架，Application 手工装配 | 避开 Hilt/KSP 的构建开销 |
 | 后台 | 仅日历提醒用 AlarmManager + BroadcastReceiver | 无前台常驻服务，不做常驻同步，省电 |
 | 语言 | 中/英双语，跟随系统（对齐 Mac 的 L10n 机制） | strings 资源 zh / en |
@@ -251,7 +251,7 @@ Swift 与 Kotlin 两份 merge 实现必须字节级同义：定义一组**共享
 
 | 插件 | 移植策略 |
 | --- | --- |
-| 日历 | 农历：`android.icu.util.ChineseCalendar`（系统自带，与 Mac 的 `Calendar(.chinese)` 同源算法）；节气：移植 2000–2099 系数表与 pinned 修正（纯数据）；节假日：内置 2025/2026 表（与 Mac 同步更新）；事件 JSON 字段与 Mac 完全一致；提醒用 AlarmManager（`setExactAndAllowWhileIdle`，Android 12+ 引导用户授权精确闹钟，拒绝则降级 inexact） |
+| 日历 | 农历：内置 1900–2100 年表（`LunarTableLookup`，从 Apple `Calendar(.chinese)` 逐日导出核对；因 `android.icu.util.ChineseCalendar` 在 2027 春节等边界年份比 Apple/官方历法晚一天，不能直接用）；节气：移植 2000–2099 系数表与 pinned 修正（纯数据）；节假日：内置 2025/2026 表（与 Mac 同步更新）；事件 JSON 字段与 Mac 完全一致；提醒用 AlarmManager（`setExactAndAllowWhileIdle`，Android 12+ 引导用户授权精确闹钟，拒绝则降级 inexact） |
 | 股票 | 移植代码解析器（SS/SZ/HK/US 规则）与三条行情链路（eastmoney 延迟行情 + 腾讯 K 线 + 新浪兜底）；自选列表同步；走势图 Compose Canvas 重画 |
 | 两步验证 | RFC 4238/6238 纯 Kotlin（SHA-1/256/512、4–10 位、1–600 秒周期，含 RFC 测试向量）；otpauth:// 解析器按 Mac 逻辑移植（含迁移码/HOTP 的明确报错）；密钥存 Keystore 加密文件；相机扫码（CameraX + zxing） |
 | 文件传输 | 复用同步配对/加密：announce/chunk/finish 会话状态机、4 GiB 上限、SHA-256 校验、净化去重命名、进程存活期间的接收服务并广播 `_luma._tcp`；Mac 通过发现 + 同步缓存寻址；记录仅本地展示，不参与同步 |

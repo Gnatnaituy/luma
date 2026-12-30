@@ -1,6 +1,5 @@
 package app.luma.android.feature.calendar
 
-import android.icu.util.ChineseCalendar
 import app.luma.android.core.l10n.L10n
 import app.luma.android.core.l10n.Language
 import java.time.DayOfWeek
@@ -18,7 +17,7 @@ import kotlin.math.floor
  *
  * - 节气：2000–2099 系数表 + 2025/2026 pinned 表，与 Mac 完全一致；
  * - 节假日/调休：2025–2026 法定安排表（官方只读，未排期年份不假装知道）；
- * - 农历：生产走 [ChineseCalendarLookup]（android.icu.util.ChineseCalendar，API 24+），
+ * - 农历：生产走 [LunarTableLookup]（1900–2100 农历年表，与 Mac `Calendar(.chinese)` 逐日一致），
  *   JVM 单测通过 [installLunarLookupForTesting] 注入已知农历表假实现；
  * - 星期表头/周起点：与 Mac 一致，周一开头（Mac Calendar.firstWeekday = 2）。
  *
@@ -31,23 +30,114 @@ data class CalendarHoliday(val name: String, val kind: CalendarHolidayKind)
 /** 农历组件：月（1–12）、日（1–30）、是否闰月。 */
 data class LunarComponents(val month: Int, val day: Int, val isLeapMonth: Boolean)
 
-/** 农历查询注入点：生产实现为 [ChineseCalendarLookup]，JVM 测试用已知日期表。 */
+/** 农历查询注入点：生产实现为 [LunarTableLookup]，JVM 测试用已知日期表。 */
 fun interface LunarLookup {
     fun componentsAt(epochMillis: Long): LunarComponents?
 }
 
-/** 生产农历实现：android.icu.util.ChineseCalendar（minSdk 26 ≥ API 24，可用）。 */
-object ChineseCalendarLookup : LunarLookup {
-    override fun componentsAt(epochMillis: Long): LunarComponents? = try {
-        val calendar = ChineseCalendar()
-        calendar.timeInMillis = epochMillis
-        // 先取 MONTH 再取 IS_LEAP_MONTH，字段解析顺序与 ICU 约定一致。
-        val month = calendar.get(ChineseCalendar.MONTH) + 1
-        val day = calendar.get(ChineseCalendar.DAY_OF_MONTH)
-        val leap = calendar.get(ChineseCalendar.IS_LEAP_MONTH) != 0
-        LunarComponents(month, day, leap)
-    } catch (error: Exception) {
-        null
+/**
+ * 生产农历实现：1900–2100 农历年表，与 Mac 端 `Calendar(identifier: .chinese)` 逐日一致。
+ *
+ * 不用 `android.icu.util.ChineseCalendar`：ICU 与 Apple 历法在若干边界年份相差一天
+ * （例如 2027 年春节 ICU 算作 2 月 7 日，而 Apple / 官方历法是 2 月 6 日；2030、2018 等同年）。
+ *
+ * 每年一个位图（与常见 lunarInfo 编码一致）：
+ * - 低 4 位：闰月月份（0 表示无闰月）；
+ * - bit 16：闰月是否 30 天；
+ * - bit (16 - m)：农历第 m 个月（m = 1..12）是否 30 天，否则 29 天。
+ */
+object LunarTableLookup : LunarLookup {
+    /** 1900-01-31（农历 1900 年正月初一）对应的 epoch day。 */
+    private const val BASE_EPOCH_DAY = -25537L
+
+    /** 农历 1900–2100 年表（共 201 年，与 Mac 端 Apple 中国农历历法逐日核对）。 */
+    private val lunarInfo = longArrayOf(
+        0x4bd8, 0x4ae0, 0xa570, 0x54d5, 0xd260, 0xd950, 0x16554, 0x56a0,
+        0x9ad0, 0x55d2, 0x4ae0, 0xa5b6, 0xa4d0, 0xd250, 0x1d295, 0xb550,
+        0x56a0, 0xada2, 0x95b0, 0x14977, 0x49b0, 0xa4b0, 0xb4b5, 0x6a50,
+        0x6d40, 0x1ab54, 0x2b60, 0x9570, 0x52f2, 0x4970, 0x6566, 0xd4a0,
+        0xea50, 0x16a95, 0x5ad0, 0x2b60, 0x186e3, 0x92e0, 0x1c8d7, 0xc950,
+        0xd4a0, 0x1d8a6, 0xb550, 0x56a0, 0x1a5b4, 0x25d0, 0x92d0, 0xd2b2,
+        0xa950, 0xb557, 0x6ca0, 0xb550, 0x15355, 0x4da0, 0xa5b0, 0x14573,
+        0x52b0, 0xa9a8, 0xe950, 0x6aa0, 0xaea6, 0xab50, 0x4b60, 0xaae4,
+        0xa570, 0x5260, 0xf263, 0xd950, 0x5b57, 0x56a0, 0x96d0, 0x4dd5,
+        0x4ad0, 0xa4d0, 0xd4d4, 0xd250, 0xd558, 0xb540, 0xb6a0, 0x195a6,
+        0x95b0, 0x49b0, 0xa974, 0xa4b0, 0xb27a, 0x6a50, 0x6d40, 0xaf46,
+        0xab60, 0x9570, 0x4af5, 0x4970, 0x64b0, 0x74a3, 0xea50, 0x6b58,
+        0x5ac0, 0xab60, 0x96d5, 0x92e0, 0xc960, 0xd954, 0xd4a0, 0xda50,
+        0x7552, 0x56a0, 0xabb7, 0x25d0, 0x92d0, 0xcab5, 0xa950, 0xb4a0,
+        0xbaa4, 0xad50, 0x55d9, 0x4ba0, 0xa5b0, 0x15176, 0x52b0, 0xa930,
+        0x7954, 0x6aa0, 0xad50, 0x5b52, 0x4b60, 0xa6e6, 0xa4e0, 0xd260,
+        0xea65, 0xd530, 0x5aa0, 0x76a3, 0x96d0, 0x4afb, 0x4ad0, 0xa4d0,
+        0x1d0b6, 0xd250, 0xd520, 0xdd45, 0xb5a0, 0x56d0, 0x55b2, 0x49b0,
+        0xa577, 0xa4b0, 0xaa50, 0x1b255, 0x6d20, 0xada0, 0x14b63, 0x9370,
+        0x49f8, 0x4970, 0x64b0, 0x168a6, 0xea50, 0x6b20, 0x1a6c4, 0xaae0,
+        0x92e0, 0xd2e3, 0xc960, 0xd557, 0xd4a0, 0xda50, 0x5d55, 0x56a0,
+        0xa6d0, 0x55d4, 0x52d0, 0xa9b8, 0xa950, 0xb4a0, 0xb6a6, 0xad50,
+        0x55a0, 0xaba4, 0xa5b0, 0x52b0, 0xb273, 0x6930, 0x7337, 0x6aa0,
+        0xad50, 0x14b55, 0x4b60, 0xa570, 0x54e4, 0xd160, 0xe968, 0xd520,
+        0xdaa0, 0x16aa6, 0x56d0, 0x4ae0, 0xa9d4, 0xa4d0, 0xd150, 0xf252,
+        0xd520,
+    )
+
+    override fun componentsAt(epochMillis: Long): LunarComponents? {
+        val epochDay = Instant.ofEpochMilli(epochMillis)
+            .atZone(ZoneId.systemDefault())
+            .toLocalDate()
+            .toEpochDay()
+        var remaining = epochDay - BASE_EPOCH_DAY
+        if (remaining < 0) return null
+
+        var info = 0L
+        for (candidate in lunarInfo) {
+            val days = yearDays(candidate)
+            if (remaining < days) {
+                info = candidate
+                break
+            }
+            remaining -= days
+        }
+        if (info == 0L) return null
+
+        val leapMonth = (info and 0xFL).toInt()
+        var month = 1
+        var isLeap = false
+        while (month <= 12) {
+            val days = monthDays(info, month, isLeap)
+            if (remaining < days) {
+                return LunarComponents(month, remaining.toInt() + 1, isLeap)
+            }
+            remaining -= days
+            when {
+                isLeap -> {
+                    isLeap = false
+                    month++
+                }
+                month == leapMonth -> isLeap = true
+                else -> month++
+            }
+        }
+        return null
+    }
+
+    private fun yearDays(info: Long): Long {
+        var total = 0L
+        for (month in 1..12) {
+            total += if (info and (0x10000L shr month) != 0L) 30 else 29
+        }
+        if ((info and 0xFL) != 0L) {
+            total += if (info and 0x10000L != 0L) 30 else 29
+        }
+        return total
+    }
+
+    private fun monthDays(info: Long, month: Int, isLeap: Boolean): Long {
+        val thirtyDays = if (isLeap) {
+            info and 0x10000L != 0L
+        } else {
+            info and (0x10000L shr month) != 0L
+        }
+        return if (thirtyDays) 30 else 29
     }
 }
 
@@ -83,13 +173,13 @@ data class CalendarDay(
 
 object CalendarData {
 
-    /** 农历查询后门：生产恒用 ChineseCalendar，JVM 测试注入已知表。 */
+    /** 农历查询后门：生产恒用 [LunarTableLookup]，JVM 测试注入已知表。 */
     @Volatile
-    internal var lunarLookup: LunarLookup = ChineseCalendarLookup
+    internal var lunarLookup: LunarLookup = LunarTableLookup
 
     /** 测试专用：注入假农历表；传 null 恢复生产实现。 */
     fun installLunarLookupForTesting(lookup: LunarLookup?) {
-        lunarLookup = lookup ?: ChineseCalendarLookup
+        lunarLookup = lookup ?: LunarTableLookup
     }
 
     private val lunarMonthNames = listOf(
