@@ -23,7 +23,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     )
     private lazy var syncServer = SyncServer(engine: syncEngine, transferHandler: transferManager)
     private lazy var transferManager = TransferManager(macDeviceId: syncEngine.deviceId)
-    private lazy var syncSettings = SyncSettingsModel(engine: syncEngine, server: syncServer)
+    private lazy var syncSettings = SyncSettingsModel(engine: syncEngine, server: syncServer, transfer: transferManager)
     private var calendarNotificationDelegate: CalendarNotificationDelegate?
     private var pendingCalendarEventID: UUID?
     private var hasCompletedLaunch = false

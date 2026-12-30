@@ -12,6 +12,7 @@ final class SyncSettingsModel: ObservableObject {
     let engine: SyncEngine
     let server: SyncServer
     let registry: SyncDeviceRegistry
+    private let transfer: TransferManager?
     private let defaults: UserDefaults
     private var cancellables: Set<AnyCancellable> = []
 
@@ -32,11 +33,20 @@ final class SyncSettingsModel: ObservableObject {
     @Published private(set) var manualEntryText = ""
     @Published private(set) var pairingExpiresAt: Date?
     @Published private(set) var localAddressMissing = false
+    /// 当前在线（最近 24 小时内同步/发现过）的已配对设备 ID。
+    @Published private(set) var onlineDeviceIds: Set<String> = []
 
-    init(engine: SyncEngine, server: SyncServer, registry: SyncDeviceRegistry = SyncDeviceRegistry(), defaults: UserDefaults = .standard) {
+    init(
+        engine: SyncEngine,
+        server: SyncServer,
+        registry: SyncDeviceRegistry = SyncDeviceRegistry(),
+        transfer: TransferManager? = nil,
+        defaults: UserDefaults = .standard
+    ) {
         self.engine = engine
         self.server = server
         self.registry = registry
+        self.transfer = transfer
         self.defaults = defaults
         isServerOn = defaults.object(forKey: SyncServer.enabledStorageKey) as? Bool ?? false
         refreshDevices()
@@ -53,6 +63,18 @@ final class SyncSettingsModel: ObservableObject {
                 Task { @MainActor in self?.objectWillChange.send() }
             }
             .store(in: &cancellables)
+        transfer?.objectWillChange
+            .sink { [weak self] _ in
+                Task { @MainActor in self?.refreshOnlineStatus() }
+            }
+            .store(in: &cancellables)
+        // 在线状态基于端点 24h TTL：即使没有新事件，过期后也要刷新成离线。
+        Timer.publish(every: 60, on: .main, in: .common)
+            .autoconnect()
+            .sink { [weak self] _ in
+                Task { @MainActor in self?.refreshOnlineStatus() }
+            }
+            .store(in: &cancellables)
     }
 
     /// 应用启动时恢复上次的选择：开启过就自动监听。
@@ -64,6 +86,19 @@ final class SyncSettingsModel: ObservableObject {
 
     func refreshDevices() {
         pairedDevices = registry.devices()
+        refreshOnlineStatus()
+    }
+
+    /// 从传输端点缓存刷新在线设备集合；nil 传输管理器时全部视为离线。
+    func refreshOnlineStatus() {
+        let online = Set(transfer?.sendTargets.filter(\.isOnline).map(\.deviceId) ?? [])
+        if online != onlineDeviceIds {
+            onlineDeviceIds = online
+        }
+    }
+
+    func isOnline(_ device: SyncPairedDevice) -> Bool {
+        onlineDeviceIds.contains(device.deviceId)
     }
 
     /// 重新生成配对码（旧二维码立即失效）。
@@ -97,7 +132,8 @@ final class SyncSettingsModel: ObservableObject {
         lines.append("localIPv4: \(SyncLocalAddress.ipv4() ?? "-")")
         lines.append("pairedDevices: \(pairedDevices.count)")
         for device in pairedDevices {
-            lines.append("  - \(device.deviceName) (\(device.deviceId), \(device.platform))")
+            let status = isOnline(device) ? "online" : "offline"
+            lines.append("  - \(device.deviceName) (\(device.deviceId), \(device.platform), \(status))")
         }
         return lines.joined(separator: "\n")
     }
@@ -293,24 +329,43 @@ struct SyncSettingsSection: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(L10n.text("已配对设备", "Paired Devices")).font(.headline)
             ForEach(model.pairedDevices) { device in
-                HStack(spacing: 10) {
-                    Image(systemName: device.platform == "android" ? "iphone" : "desktopcomputer")
-                        .foregroundStyle(.secondary)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(device.deviceName)
-                        Text(Self.grantedText(device.grantedAt))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    Button(L10n.text("撤销", "Revoke")) {
-                        model.revoke(device)
-                    }
-                    .buttonStyle(LumaTextButtonStyle())
-                }
-                .padding(.vertical, 2)
+                pairedDeviceRow(device)
             }
         }
+    }
+
+    private func pairedDeviceRow(_ device: SyncPairedDevice) -> some View {
+        let online = model.isOnline(device)
+        return HStack(spacing: 10) {
+            Image(systemName: device.platform == "android" ? "iphone" : "desktopcomputer")
+                .foregroundStyle(online ? Color.accentColor : Color.secondary)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Text(device.deviceName)
+                    Text(online ? L10n.text("在线", "Online") : L10n.text("离线", "Offline"))
+                        .font(.caption2.weight(.medium))
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 1)
+                        .foregroundStyle(online ? Color.green : Color.secondary)
+                        .background(
+                            (online ? Color.green : Color.secondary).opacity(0.14),
+                            in: Capsule()
+                        )
+                        .help(online
+                            ? L10n.text("最近 24 小时内同步或发现过", "Synced or discovered within 24 hours")
+                            : L10n.text("24 小时内未同步，可能离线", "Not seen in 24 h; may be offline"))
+                }
+                Text(Self.grantedText(device.grantedAt))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            Button(L10n.text("撤销", "Revoke")) {
+                model.revoke(device)
+            }
+            .buttonStyle(LumaTextButtonStyle())
+        }
+        .padding(.vertical, 2)
     }
 
     private var diagnostics: some View {

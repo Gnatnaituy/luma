@@ -64,7 +64,7 @@
   - **主端点选择**：24 小时内刷新过的 `discovery` 优先；否则用 `sync`；只有过期的 `discovery` 时退回它（UI 显示离线）。另一来源（ip/port 不同）作为回退端点，用于发送 `announce` 阶段的网络错误回退（transfer-protocol §1）。
   - **服务移除/同步到达**：发现服务移除或解析失败只清 `discovery` 端点，`sync` 缓存保留并回退为主端点；收到有效同步信封时更新 `sync` 并清除该设备的 `discovery` 条目（同步是权威地址）。发送成功（finish 通过）后刷新实际使用端点的 `updatedAt`，来源保持不变。
   - **旧数据兼容**：旧 key `luma.transfer.endpoints.v1` 仍写成「当前最佳端点」（发现优先于同步）供旧版/降级读取；启动时优先读两份新 key，只有两份新 key 都不存在才迁移旧 key（无 `source` → `sync`，`source=discovery` → `discovery`）。
-- **在线语义**：Mac 主端点以 `updatedAt` 计 24 小时 TTL，只用于 UI 的「在线 / 24 小时内未同步」提示；发现解析成功会刷新 `discovery` 端点时间，发送成功会刷新所用端点时间。TTL 不是发送的硬性门控：有端点就会尝试发送（主端点失败时 announce 阶段回退另一来源端点），失败在发送任务与传输记录中明确报错，不静默（transfer-protocol §1/§5）。
+- **在线语义**：Mac 主端点以 `updatedAt` 计 24 小时 TTL，只用于 UI 的「在线 / 24 小时内未同步」提示（设置页「已配对设备」列表与文件传输目标列表共用该状态）；发现解析成功会刷新 `discovery` 端点时间，发送成功会刷新所用端点时间。TTL 不是发送的硬性门控：有端点就会尝试发送（主端点失败时 announce 阶段回退另一来源端点），失败在发送任务与传输记录中明确报错，不静默（transfer-protocol §1/§5）。
 
 ### 1.4 候选回退链与错误分类（Android 发起）
 
