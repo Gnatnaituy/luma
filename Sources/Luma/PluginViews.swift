@@ -553,15 +553,16 @@ struct ClipboardEntryRow: View {
                         .strokeBorder(LumaTone.hairline, lineWidth: 1)
                 }
                 .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
-                .onTapGesture { openImageInPreview(storedImage) }
-                .help(L10n.text(
-                    "在 macOS Preview 中按原始尺寸查看",
-                    "View at full size in macOS Preview"
-                ))
-                .accessibilityLabel(L10n.text(
-                    "在 macOS Preview 中按原始尺寸查看",
-                    "View at full size in macOS Preview"
-                ))
+                // 大图和上面的缩略图行共用「单击选中、双击粘贴」。之前这里绑的是单击打开
+                // Preview，双击的第一下就会把图片丢给 Preview，粘贴永远触发不了。
+                .simultaneousGesture(
+                    TapGesture(count: 1)
+                        .onEnded(onSelect)
+                )
+                .simultaneousGesture(
+                    TapGesture(count: 2)
+                        .onEnded { onPaste(entry) }
+                )
         }
     }
 
