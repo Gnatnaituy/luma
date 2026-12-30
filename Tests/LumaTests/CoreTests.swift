@@ -885,6 +885,31 @@ struct CoreTests {
             "repeated links move to the top without creating duplicate history rows"
         )
 
+        // 双击粘贴 / 「复制」按钮：已有条目被移到最前并刷新时间，顶部不再多出一行相同内容。
+        // 图片写回系统剪贴板后读回来的是重新编码过的 TIFF，哈希和原始条目不同，
+        // 不能靠回读去重，所以复制路径不回读，只前置原条目。
+        let duplicateImage = ClipboardEntry(
+            payload: imageEntry.payload,
+            copiedAt: Date(timeIntervalSince1970: 250),
+            isFavorite: true
+        )
+        let promotedImageHistory = ClipboardHistory.promoting(
+            imageEntry.id,
+            in: [interveningText, duplicateImage, imageEntry],
+            copiedAt: latestCopyDate
+        )
+        try expect(
+            promotedImageHistory.count == 2
+                && promotedImageHistory.first?.id == imageEntry.id
+                && promotedImageHistory.first?.copiedAt == latestCopyDate
+                && promotedImageHistory.first?.isFavorite == true,
+            "re-pasting an image moves it to the top, refreshes its timestamp, and merges duplicate rows"
+        )
+        try expect(
+            ClipboardHistory.promoting(UUID(), in: [imageEntry]).count == 1,
+            "promoting an entry that is no longer in history leaves history unchanged"
+        )
+
         _ = NSApplication.shared
         let layoutClipboard = ClipboardMonitor(entries: [plainEntry, linkEntry])
         let filledTopInset = try topVisualInset(

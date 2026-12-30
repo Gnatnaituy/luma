@@ -154,6 +154,29 @@ enum ClipboardHistory {
             return updated
         }
     }
+
+    /// 用户主动复制或粘贴一条已有记录后，把它移到最前并刷新时间：系统剪贴板此刻装的
+    /// 就是它，「最新」应该指向它。id 不变，收藏状态取同内容各行中任意一行的收藏；
+    /// 同一内容的其他行一并合并，不再依赖把系统剪贴板重新读回来去重。
+    static func promoting(
+        _ id: UUID,
+        in entries: [ClipboardEntry],
+        copiedAt: Date = Date()
+    ) -> [ClipboardEntry] {
+        guard let entry = entries.first(where: { $0.id == id }) else { return entries }
+        let isFavorite = entries.contains { $0.payload == entry.payload && $0.isFavorite }
+        var updated = entries.filter { $0.payload != entry.payload }
+        updated.insert(
+            ClipboardEntry(
+                id: entry.id,
+                payload: entry.payload,
+                copiedAt: copiedAt,
+                isFavorite: isFavorite
+            ),
+            at: 0
+        )
+        return updated
+    }
 }
 
 final class ClipboardMonitor: ObservableObject {
@@ -260,7 +283,15 @@ final class ClipboardMonitor: ObservableObject {
     }
 
     func copy(_ entry: ClipboardEntry) {
-        write(entry.payload)
+        // 自己刚写进系统剪贴板的内容不算「新复制」：读回来的是系统重新编码过的字节
+        // （writeObjects(NSImage) 只提供 TIFF），哈希必然和原始条目不同，再走 ingest
+        // 就会在顶部多出一条一模一样的图片。这里只记下新的 changeCount 让轮询跳过它，
+        // 再把条目本身移到最前。
+        write(entry.payload, ingestingAfterWrite: false)
+        let promoted = ClipboardHistory.promoting(entry.id, in: entries)
+        guard promoted != entries else { return }
+        entries = promoted
+        persist()
     }
 
     func currentPlainText() -> String? {
@@ -358,9 +389,13 @@ final class ClipboardMonitor: ObservableObject {
         entries = updated
     }
 
-    private func write(_ payload: ClipboardPayload) {
+    private func write(_ payload: ClipboardPayload, ingestingAfterWrite: Bool = true) {
         let pasteboard = NSPasteboard.general
         Self.write(payload, to: pasteboard)
+        guard ingestingAfterWrite else {
+            lastChangeCount = pasteboard.changeCount
+            return
+        }
         captureIfNeeded(force: true)
     }
 
