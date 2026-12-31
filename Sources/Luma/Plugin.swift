@@ -11,6 +11,7 @@ enum Plugin: String, CaseIterable, Identifiable {
     case weather
     case calendar
     case transfer
+    case screenshot
 
     var id: String { rawValue }
 
@@ -43,6 +44,7 @@ enum CommandCatalog {
         case .weather: .init(L10n.text("天气", "Weather"), L10n.text("添加地点并查看逐小时与七日预报", "Add locations and view hourly and 7-day forecasts"), "cloud.sun.fill", .blue, ["weather", "天气", "气温", "预报", "城市"])
         case .calendar: .init(L10n.text("日历", "Calendar"), L10n.text("查看公历、农历、节气与节假日", "View solar and lunar dates, solar terms, and holidays"), "calendar", .red, ["calendar", "date", "lunar", "holiday", "festival", "solar", "solar term", "农历", "节气", "节假日", "日历", "星期"])
         case .transfer: .init(L10n.text("文件传输", "File Transfer"), L10n.text("与已配对的 Android 手机互发文件与文本", "Send files and text between paired Android devices"), "arrow.up.arrow.down", .teal, ["transfer", "file", "send", "share", "airdrop", "传输", "传文件", "互传"])
+        case .screenshot: .init(L10n.text("截图", "Screenshot"), L10n.text("区域、窗口与滚动截图，支持标注", "Capture regions, windows, and scrolling content with annotations"), "camera.viewfinder", .pink, ["screenshot", "capture", "snip", "scroll", "截图", "截屏", "长截图", "标注"])
         }
     }
 }

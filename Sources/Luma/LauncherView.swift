@@ -15,6 +15,8 @@ struct LauncherView: View {
     @ObservedObject var calendarEvents: CalendarEventStore
     @ObservedObject var sync: SyncSettingsModel
     @ObservedObject var transfer: TransferManager
+    @ObservedObject var screenshotSettings: ScreenshotSettings
+    @ObservedObject var screenshotController: ScreenshotController
     let pasteClipboardEntry: (ClipboardEntry) -> Void
     let dismiss: () -> Void
     @State private var escapeMonitor: Any?
@@ -101,6 +103,9 @@ struct LauncherView: View {
                     twoFactor: twoFactor,
                     calendarEvents: calendarEvents,
                     transfer: transfer,
+                    screenshotSettings: screenshotSettings,
+                    screenshotController: screenshotController,
+                    openScreenshotSettings: { model.showSettings(section: .screenshot) },
                     selectedText: model.selectedText,
                     pasteClipboardEntry: pasteClipboardEntry,
                     dismiss: dismiss
@@ -117,7 +122,10 @@ struct LauncherView: View {
                 aiSettings: aiSettings,
                 translationSettings: translationSettings,
                 twoFactor: twoFactor,
-                sync: sync
+                sync: sync,
+                screenshotSettings: screenshotSettings,
+                screenshotController: screenshotController,
+                initialSelection: model.pendingSettingsSection ?? .application
             )
         case .search:
             RecentItemsView(model: model)

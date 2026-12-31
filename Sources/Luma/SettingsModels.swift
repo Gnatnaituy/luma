@@ -30,6 +30,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     case translation
     case stocks
     case weather
+    case screenshot
 
     var id: String { rawValue }
 
@@ -45,6 +46,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .translation: L10n.text("翻译设置", "Translation")
         case .stocks: L10n.text("股票设置", "Stocks")
         case .weather: L10n.text("天气设置", "Weather")
+        case .screenshot: L10n.text("截图设置", "Screenshot")
         }
     }
 
@@ -52,7 +54,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         switch self {
         case .application, .shortcuts, .sync:
             .application
-        case .pluginKeywords, .clipboard, .twoFactor, .ai, .translation, .stocks, .weather:
+        case .pluginKeywords, .clipboard, .twoFactor, .ai, .translation, .stocks, .weather, .screenshot:
             .plugins
         }
     }
@@ -69,6 +71,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .translation: L10n.text("选择系统翻译、免费 API 或 AI 模型", "Choose Apple Translation, the free API, or a configured AI model")
         case .stocks: L10n.text("设置行情涨跌颜色主题", "Configure market data and price colors")
         case .weather: L10n.text("选择天气预报数据来源", "Choose a weather forecast data source")
+        case .screenshot: L10n.text("配置截图快捷键、默认保存方式与权限", "Configure screenshot shortcuts, saving, and permission")
         }
     }
 
@@ -84,6 +87,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .translation: "character.bubble"
         case .stocks: "chart.line.uptrend.xyaxis"
         case .weather: "cloud.sun"
+        case .screenshot: "camera.viewfinder"
         }
     }
 }

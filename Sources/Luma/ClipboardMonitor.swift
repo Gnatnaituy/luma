@@ -294,6 +294,35 @@ final class ClipboardMonitor: ObservableObject {
         persist()
     }
 
+    /// 写入截图 PNG：既放到系统剪贴板，也直接进入本地历史，避免轮询读回时重复。
+    func copyCapturedImage(_ data: Data) {
+        let pasteboard = NSPasteboard.general
+        pasteboard.clearContents()
+        pasteboard.setData(data, forType: .png)
+        if let bitmap = NSBitmapImageRep(data: data),
+           let tiff = bitmap.representation(using: .tiff, properties: [:]) {
+            pasteboard.setData(tiff, forType: .tiff)
+        }
+        lastChangeCount = pasteboard.changeCount
+
+        let image = ClipboardImage(data: data)
+        let payload = ClipboardPayload.image(image)
+        let contentHash = ClipboardImage.sha256(data)
+        if let existing = entries.first(where: { entry in
+            guard case .image(let stored) = entry.payload else { return false }
+            if stored.inlineData != nil { return stored == image }
+            return stored.fileURL?.lastPathComponent == contentHash + ".image"
+        }) {
+            let promoted = ClipboardHistory.promoting(existing.id, in: entries)
+            if promoted != entries {
+                entries = promoted
+                persist()
+            }
+        } else {
+            ingest(payload)
+        }
+    }
+
     func currentPlainText() -> String? {
         Self.plainText(from: .general)
     }

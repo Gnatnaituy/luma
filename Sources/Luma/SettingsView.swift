@@ -13,6 +13,8 @@ struct SettingsView: View {
     @ObservedObject var translationSettings: TranslationSettings
     @ObservedObject var twoFactor: TwoFactorStore
     @ObservedObject var sync: SyncSettingsModel
+    @ObservedObject var screenshotSettings: ScreenshotSettings
+    @ObservedObject var screenshotController: ScreenshotController
     @State private var selection: SettingsSection = .application
     @State var backupMessage = ""
     @State var isConfirmingTwoFactorReset = false
@@ -35,6 +37,8 @@ struct SettingsView: View {
         translationSettings: TranslationSettings,
         twoFactor: TwoFactorStore,
         sync: SyncSettingsModel,
+        screenshotSettings: ScreenshotSettings,
+        screenshotController: ScreenshotController,
         initialSelection: SettingsSection = .application
     ) {
         self.applicationSettings = applicationSettings
@@ -47,6 +51,8 @@ struct SettingsView: View {
         self.translationSettings = translationSettings
         self.twoFactor = twoFactor
         self.sync = sync
+        self.screenshotSettings = screenshotSettings
+        self.screenshotController = screenshotController
         _selection = State(initialValue: initialSelection)
     }
 
@@ -163,6 +169,8 @@ struct SettingsView: View {
             stockContent
         case .weather:
             weatherContent
+        case .screenshot:
+            screenshotContent
         }
     }
 }

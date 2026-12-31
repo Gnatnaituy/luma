@@ -238,6 +238,8 @@ private final class LauncherPanelFixture {
         let transferManager = TransferManager(defaults: defaults, macDeviceId: syncEngine.deviceId)
         let syncServer = SyncServer(engine: syncEngine)
         let syncSettings = SyncSettingsModel(engine: syncEngine, server: syncServer, registry: SyncDeviceRegistry(), defaults: defaults)
+        let screenshotSettings = ScreenshotSettings(defaults: defaults)
+        let screenshotController = ScreenshotController(clipboard: clipboard, settings: screenshotSettings, hideLauncher: {})
 
         let content = LauncherView(
             model: model,
@@ -253,6 +255,8 @@ private final class LauncherPanelFixture {
             calendarEvents: calendarEvents,
             sync: syncSettings,
             transfer: transferManager,
+            screenshotSettings: screenshotSettings,
+            screenshotController: screenshotController,
             pasteClipboardEntry: { _ in },
             dismiss: {}
         )

@@ -105,6 +105,7 @@ final class LauncherModel: ObservableObject {
     }
     @Published var selectedPlugin: Plugin? = nil
     @Published var isShowingSettings = false
+    @Published var pendingSettingsSection: SettingsSection?
     /// 面板「固定/脱离」状态：固定时面板失去焦点不再自动收起，
     /// 便于拖拽文件（文件传输）等跨应用操作。
     @Published var isPinned = false
@@ -615,9 +616,10 @@ final class LauncherModel: ObservableObject {
         }
     }
 
-    func showSettings() {
+    func showSettings(section: SettingsSection? = nil) {
         query = ""
         selectedPlugin = nil
+        pendingSettingsSection = section
         isShowingSettings = true
         selectedResult = 0
     }
@@ -625,6 +627,7 @@ final class LauncherModel: ObservableObject {
     func returnToSearch() {
         query = ""
         selectedPlugin = nil
+        pendingSettingsSection = nil
         isShowingSettings = false
         selectedResult = 0
         recentSelection = 0

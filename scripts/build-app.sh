@@ -67,6 +67,7 @@ for arch in "${ARCHS[@]}"; do
     -framework Carbon \
     -framework CryptoKit \
     -framework Security \
+    -framework ScreenCaptureKit \
     -framework ServiceManagement \
     -framework Translation \
     -framework Vision \

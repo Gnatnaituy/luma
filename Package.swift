@@ -18,6 +18,7 @@ let package = Package(
                 .linkedFramework("Carbon"),
                 .linkedFramework("CryptoKit"),
                 .linkedFramework("Security"),
+                .linkedFramework("ScreenCaptureKit"),
                 .linkedFramework("ServiceManagement"),
                 .linkedFramework("SwiftUI"),
                 .linkedFramework("Translation"),

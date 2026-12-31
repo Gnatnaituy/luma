@@ -11,6 +11,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private let applicationSettings = ApplicationSettings()
     private let shortcutSettings = ShortcutSettings()
     private let pluginSettings = PluginSettings()
+    private let screenshotSettings = ScreenshotSettings()
     private let aiSettings = AISettings()
     private let twoFactor = TwoFactorStore()
     private lazy var translationSettings = TranslationSettings(aiSettings: aiSettings)
@@ -30,6 +31,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private let installedApps = InstalledAppIndex()
     private let recentUsage = RecentUsageStore()
     private let fileSearch = FileSearchIndex()
+    private lazy var screenshotController = ScreenshotController(
+        clipboard: clipboard,
+        settings: screenshotSettings,
+        hideLauncher: { [weak self] in self?.panel?.orderOut(nil) }
+    )
     private lazy var model = LauncherModel(
         clipboard: clipboard,
         pluginSettings: pluginSettings,
@@ -41,6 +47,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var statusItem: NSStatusItem?
     private var hotKey: HotKeyManager?
     private var registeredShortcut = GlobalShortcut.default
+    private var screenshotHotKey: HotKeyManager?
+    private var registeredScreenshotShortcut: GlobalShortcut?
     private var keywordHotKeys: [UUID: HotKeyManager] = [:]
     private var keywordHotKeyIdentifiers: [UUID: UInt32] = [:]
     private var nextKeywordHotKeyIdentifier: UInt32 = 100
@@ -97,6 +105,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 shortcutSettings.reportKeywordRegistrationFailure(id: binding.id)
             }
         }
+        screenshotSettings.applyHandler = { [weak self] shortcut in
+            self?.replaceScreenshotHotKey(with: shortcut) ?? false
+        }
+        syncScreenshotHotKeyState()
+        pluginSettings.objectWillChange
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                DispatchQueue.main.async {
+                    self?.syncScreenshotHotKeyState()
+                }
+            }
+            .store(in: &cancellables)
         observePresentation()
 
         showPanel()
@@ -169,6 +189,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         clipboard.stop()
+        screenshotController.shutdown()
         transferManager.stopDiscovery()
         // 取消 listener 以发送 Bonjour 注销并尽快释放固定端口 47821。
         syncServer.stop()
@@ -354,6 +375,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             calendarEvents: calendarEvents,
             sync: syncSettings,
             transfer: transferManager,
+            screenshotSettings: screenshotSettings,
+            screenshotController: screenshotController,
             pasteClipboardEntry: { [weak self] entry in
                 self?.pasteClipboardEntry(entry)
             },
@@ -390,6 +413,47 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         )
         show.target = self
         menu.addItem(show)
+
+        let screenshotMenu = NSMenu()
+        let screenshotRegion = NSMenuItem(
+            title: L10n.text(
+                "区域截图（\(screenshotSettings.shortcut.displayString)）",
+                "Capture Region (\(screenshotSettings.shortcut.displayString))"
+            ),
+            action: #selector(screenshotRegionFromMenu),
+            keyEquivalent: ""
+        )
+        screenshotRegion.target = self
+        screenshotMenu.addItem(screenshotRegion)
+        let screenshotWindow = NSMenuItem(
+            title: L10n.text("窗口截图", "Capture Window"),
+            action: #selector(screenshotWindowFromMenu),
+            keyEquivalent: ""
+        )
+        screenshotWindow.target = self
+        screenshotMenu.addItem(screenshotWindow)
+        let screenshotFull = NSMenuItem(
+            title: L10n.text("截取当前屏幕", "Capture Current Screen"),
+            action: #selector(screenshotFullScreenFromMenu),
+            keyEquivalent: ""
+        )
+        screenshotFull.target = self
+        screenshotMenu.addItem(screenshotFull)
+        let screenshotScroll = NSMenuItem(
+            title: L10n.text("滚动截图", "Scroll Capture"),
+            action: #selector(screenshotScrollFromMenu),
+            keyEquivalent: ""
+        )
+        screenshotScroll.target = self
+        screenshotMenu.addItem(screenshotScroll)
+        let screenshotRoot = NSMenuItem(
+            title: L10n.text("截图", "Screenshot"),
+            action: nil,
+            keyEquivalent: ""
+        )
+        screenshotRoot.submenu = screenshotMenu
+        screenshotRoot.isHidden = !pluginSettings.isEnabled(.screenshot)
+        menu.addItem(screenshotRoot)
         menu.addItem(.separator())
         let quit = NSMenuItem(
             title: L10n.text("退出 Luma", "Quit Luma"),
@@ -413,6 +477,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     @objc private func showFromMenu() {
         showPanel()
+    }
+
+    @objc private func screenshotRegionFromMenu() {
+        screenshotController.startRegionCapture()
+    }
+
+    @objc private func screenshotWindowFromMenu() {
+        screenshotController.startWindowCapture()
+    }
+
+    @objc private func screenshotFullScreenFromMenu() {
+        screenshotController.startFullScreenCapture()
+    }
+
+    @objc private func screenshotScrollFromMenu() {
+        screenshotController.startScrollCaptureFlow()
     }
 
     @objc private func quitApp() {
@@ -547,6 +627,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     private func replaceHotKey(with shortcut: GlobalShortcut) -> Bool {
+        if pluginSettings.isEnabled(.screenshot),
+           registeredScreenshotShortcut == shortcut {
+            return false
+        }
         let previousShortcut = registeredShortcut
         hotKey = nil
 
@@ -567,6 +651,54 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
     }
 
+    private func syncScreenshotHotKeyState() {
+        let enabled = pluginSettings.isEnabled(.screenshot)
+        statusItem?.menu?.item(at: 1)?.isHidden = !enabled
+        if !enabled {
+            screenshotHotKey = nil
+            registeredScreenshotShortcut = nil
+            screenshotController.shutdown()
+            return
+        }
+        updateStatusMenuTitles()
+        if screenshotHotKey == nil {
+            if !replaceScreenshotHotKey(with: screenshotSettings.shortcut) {
+                screenshotSettings.reportRegistrationFailure()
+            }
+        }
+    }
+
+    private func replaceScreenshotHotKey(with shortcut: GlobalShortcut) -> Bool {
+        guard pluginSettings.isEnabled(.screenshot) else { return true }
+        if shortcut == shortcutSettings.shortcut
+            || shortcutSettings.keywordBindings.contains(where: { $0.shortcut == shortcut }) {
+            return false
+        }
+        let previous = registeredScreenshotShortcut
+        screenshotHotKey = nil
+        if let manager = makeScreenshotHotKey(for: shortcut) {
+            screenshotHotKey = manager
+            registeredScreenshotShortcut = shortcut
+            updateStatusMenuTitles()
+            return true
+        }
+        if let previous {
+            screenshotHotKey = makeScreenshotHotKey(for: previous)
+            registeredScreenshotShortcut = previous
+        }
+        return false
+    }
+
+    private func makeScreenshotHotKey(for shortcut: GlobalShortcut) -> HotKeyManager? {
+        HotKeyManager(
+            keyCode: shortcut.keyCode,
+            modifiers: shortcut.modifiers,
+            identifier: 2
+        ) { [weak self] in
+            self?.screenshotController.startRegionCapture()
+        }
+    }
+
     private func replaceKeywordHotKey(
         id: UUID,
         previous: GlobalShortcut?,
@@ -576,6 +708,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         guard let shortcut else {
             keywordHotKeyIdentifiers[id] = nil
             return true
+        }
+        if pluginSettings.isEnabled(.screenshot),
+           registeredScreenshotShortcut == shortcut {
+            if let previous,
+               let restored = makeKeywordHotKey(id: id, shortcut: previous, identifier: keywordHotKeyIdentifier(for: id)) {
+                keywordHotKeys[id] = restored
+            }
+            return false
         }
 
         let identifier = keywordHotKeyIdentifier(for: id)
@@ -619,7 +759,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             "显示 Luma（\(registeredShortcut.displayString)）",
             "Show Luma (\(registeredShortcut.displayString))"
         )
-        statusItem?.menu?.item(at: 2)?.title = L10n.text("退出 Luma", "Quit Luma")
+        if let screenshotMenu = statusItem?.menu?.item(at: 1)?.submenu {
+            screenshotMenu.item(at: 0)?.title = L10n.text(
+                "区域截图（\(screenshotSettings.shortcut.displayString)）",
+                "Capture Region (\(screenshotSettings.shortcut.displayString))"
+            )
+        }
+        statusItem?.menu?.item(at: 1)?.isHidden = !pluginSettings.isEnabled(.screenshot)
+        statusItem?.menu?.item(at: 3)?.title = L10n.text("退出 Luma", "Quit Luma")
     }
 
     func windowDidResignKey(_ notification: Notification) {

@@ -14,6 +14,9 @@ struct PluginDetailView: View {
     @ObservedObject var twoFactor: TwoFactorStore
     @ObservedObject var calendarEvents: CalendarEventStore
     @ObservedObject var transfer: TransferManager
+    @ObservedObject var screenshotSettings: ScreenshotSettings
+    @ObservedObject var screenshotController: ScreenshotController
+    let openScreenshotSettings: () -> Void
     let selectedText: String
     let pasteClipboardEntry: (ClipboardEntry) -> Void
     let dismiss: () -> Void
@@ -31,6 +34,20 @@ struct PluginDetailView: View {
         case .weather: WeatherPluginView(store: weather)
         case .calendar: CalendarPluginView(store: calendarEvents)
         case .transfer: TransferPluginView(transfer: transfer)
+        case .screenshot:
+            ScreenshotPluginView(
+                shortcutText: screenshotSettings.shortcut.displayString,
+                hasPermission: screenshotController.hasScreenRecordingPermission,
+                onRegion: { screenshotController.startRegionCapture() },
+                onWindow: { screenshotController.startWindowCapture() },
+                onFullScreen: { screenshotController.startFullScreenCapture() },
+                onScroll: { screenshotController.startScrollCaptureFlow() },
+                onOpenSettings: openScreenshotSettings,
+                onRequestPermission: { screenshotController.openScreenRecordingSettings() }
+            )
+            .onAppear {
+                screenshotController.refreshPermission()
+            }
         }
     }
 }
